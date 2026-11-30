@@ -243,6 +243,26 @@
                         <svg class="w-4 h-4 shrink-0 {{ request()->routeIs('admin.rework_history.*') ? 'text-white' : 'text-gray-400 group-hover:text-gray-600' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
                         <span>Riwayat Rework</span>
                     </a>
+                    <div x-data="{ open: {{ request()->routeIs('admin.defect_import.*', 'admin.json_import.*') ? 'true' : 'false' }} }">
+                        <button type="button" @click="open = !open"
+                                class="w-full group flex items-center justify-between px-3 py-2 rounded-lg text-xs font-semibold transition-all duration-200 {{ request()->routeIs('admin.defect_import.*', 'admin.json_import.*') ? 'bg-red-50 text-[#8b0000] font-bold' : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100/70' }}">
+                            <span class="flex items-center space-x-2.5">
+                                <svg class="w-4 h-4 shrink-0 {{ request()->routeIs('admin.defect_import.*', 'admin.json_import.*') ? 'text-[#8b0000]' : 'text-gray-400 group-hover:text-gray-600' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path></svg>
+                                <span>Import</span>
+                            </span>
+                            <svg class="w-3.5 h-3.5 transition-transform duration-200" :class="open ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                        </button>
+                        <div x-show="open" x-collapse class="pl-7 pr-2 pt-1 space-y-1">
+                            <a href="{{ route('admin.json_import.index') }}"
+                               class="block px-3 py-1.5 rounded-lg text-xs font-semibold transition-all duration-200 {{ request()->routeIs('admin.json_import.*') ? 'bg-[#8b0000] text-white shadow-sm shadow-red-950/20 font-bold' : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100/70' }}">
+                                Upload Form Offline
+                            </a>
+                            <a href="{{ route('admin.defect_import.index') }}"
+                               class="block px-3 py-1.5 rounded-lg text-xs font-semibold transition-all duration-200 {{ request()->routeIs('admin.defect_import.*') ? 'bg-[#8b0000] text-white shadow-sm shadow-red-950/20 font-bold' : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100/70' }}">
+                                Import Excel
+                            </a>
+                        </div>
+                    </div>
                     <a href="{{ route('log_system.index') }}" 
                        class="group flex items-center space-x-2.5 px-3 py-2 rounded-lg text-xs font-semibold transition-all duration-200 {{ request()->routeIs('log_system.*') ? 'bg-[#8b0000] text-white shadow-sm shadow-red-950/20 font-bold' : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100/70' }}">
                         <svg class="w-4 h-4 shrink-0 {{ request()->routeIs('log_system.*') ? 'text-white' : 'text-gray-400 group-hover:text-gray-600' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>

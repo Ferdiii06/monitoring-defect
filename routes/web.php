@@ -47,6 +47,11 @@ Route::middleware([\App\Http\Middleware\EnsureUserIsLoggedIn::class])->group(fun
         Route::get('/input-defect/{id}/edit', [\App\Http\Controllers\ReportController::class, 'editInputDefect'])->name('input_defect.edit');
         Route::put('/input-defect/{id}', [\App\Http\Controllers\ReportController::class, 'updateInputDefect'])->name('input_defect.update');
         Route::delete('/input-defect/{id}', [\App\Http\Controllers\ReportController::class, 'destroyInputDefect'])->name('input_defect.destroy');
+
+        Route::get('/import-json', [\App\Http\Controllers\DefectJsonImportController::class, 'index'])->name('operator.json_import.index');
+        Route::post('/import-json/preview', [\App\Http\Controllers\DefectJsonImportController::class, 'preview'])->name('operator.json_import.preview');
+        Route::post('/import-json/store', [\App\Http\Controllers\DefectJsonImportController::class, 'store'])->name('operator.json_import.store');
+        Route::get('/offline-form/download', [\App\Http\Controllers\OfflineFormController::class, 'download'])->name('operator.offline_form.download');
     });
 
     // Protected Rework routes (accessible by Rework role and Administrator)
@@ -105,6 +110,15 @@ Route::middleware([\App\Http\Middleware\EnsureUserIsLoggedIn::class])->group(fun
         Route::get('/admin/rework-history', [\App\Http\Controllers\Admin\ReworkHistoryController::class, 'index'])->name('admin.rework_history.index');
         Route::get('/admin/rework-history/export', [\App\Http\Controllers\Admin\ReworkHistoryController::class, 'export'])->name('admin.rework_history.export');
         Route::delete('/admin/rework-history/{groupId}', [\App\Http\Controllers\Admin\ReworkHistoryController::class, 'destroyGroup'])->name('admin.rework_history.destroy');
+
+        Route::get('/admin/import-excel', [\App\Http\Controllers\Admin\DefectImportController::class, 'index'])->name('admin.defect_import.index');
+        Route::get('/admin/import-excel/template', [\App\Http\Controllers\Admin\DefectImportController::class, 'downloadTemplate'])->name('admin.defect_import.template');
+        Route::post('/admin/import-excel/preview', [\App\Http\Controllers\Admin\DefectImportController::class, 'preview'])->name('admin.defect_import.preview');
+        Route::post('/admin/import-excel/store', [\App\Http\Controllers\Admin\DefectImportController::class, 'store'])->name('admin.defect_import.store');
+
+        Route::get('/admin/import-json', [\App\Http\Controllers\DefectJsonImportController::class, 'index'])->name('admin.json_import.index');
+        Route::post('/admin/import-json/preview', [\App\Http\Controllers\DefectJsonImportController::class, 'preview'])->name('admin.json_import.preview');
+        Route::post('/admin/import-json/store', [\App\Http\Controllers\DefectJsonImportController::class, 'store'])->name('admin.json_import.store');
 
         Route::get('/report/{id}/edit', [\App\Http\Controllers\ReportController::class, 'adminEditReport'])->name('admin.report.edit');
         Route::put('/report/{id}', [\App\Http\Controllers\ReportController::class, 'adminUpdateReport'])->name('admin.report.update');

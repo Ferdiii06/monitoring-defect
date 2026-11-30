@@ -54,6 +54,17 @@
                 </a>
             </div>
 
+            <div class="mt-3 grid grid-cols-2 gap-3">
+                <a href="{{ route('operator.json_import.index') }}" class="min-h-[44px] bg-white hover:bg-gray-50 text-gray-800 border border-border rounded-2xl px-3.5 py-2.5 text-xs font-bold flex items-center justify-between shadow-sm active:scale-95 transition-all">
+                    <span>Upload Form Offline</span>
+                    <svg class="w-4 h-4 shrink-0 text-brand" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path></svg>
+                </a>
+                <a href="{{ route('operator.offline_form.download') }}" class="min-h-[44px] bg-white hover:bg-gray-50 text-gray-800 border border-border rounded-2xl px-3.5 py-2.5 text-xs font-bold flex items-center justify-between shadow-sm active:scale-95 transition-all">
+                    <span>Unduh Form Offline</span>
+                    <svg class="w-4 h-4 shrink-0 text-brand" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                </a>
+            </div>
+
             <!-- Section: Riwayat Report -->
             <section class="space-y-3.5">
                 <div class="flex items-center justify-between">

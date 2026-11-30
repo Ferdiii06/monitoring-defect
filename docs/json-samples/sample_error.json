@@ -1,0 +1,49 @@
+{
+  "meta": {
+    "schema_version": 1,
+    "generated_at": "2026-11-30T09:15:00+07:00",
+    "master_data_version": "9bee1d96ebc6da5cc02b91ef766f0ff9fd691e44df1603310ab3c152ffb66ff2",
+    "gl_user_name": "AINUR NURIN",
+    "shift": "1A"
+  },
+  "entries": [
+    {
+      "client_uuid": "33333333-3333-4333-8333-333333333301",
+      "type": "Final Assy",
+      "tanggal": "2026-11-30",
+      "jam": "25:99",
+      "jenis_mobil": "TOYOTA",
+      "conveyor": "072Y-C5",
+      "area_ditemukan": "CK",
+      "jenis_defect": "INSER CIRCUIT",
+      "sub_defect": "1.A - CROSS CIRCUIT",
+      "jumlah": 1,
+      "end_number": "E-05"
+    },
+    {
+      "client_uuid": "33333333-3333-4333-8333-333333333302",
+      "type": "Final Assy",
+      "tanggal": "2026-11-30",
+      "jam": "09:20",
+      "jenis_mobil": "TOYOTA",
+      "conveyor": "072Y-C5",
+      "area_ditemukan": "AREA_TIDAK_ADA_DI_MASTER",
+      "jenis_defect": "INSER CIRCUIT",
+      "sub_defect": "1.A - CROSS CIRCUIT",
+      "jumlah": 1,
+      "end_number": "E-06"
+    },
+    {
+      "client_uuid": "33333333-3333-4333-8333-333333333303",
+      "type": "Final Assy",
+      "tanggal": "2026-11-30",
+      "jam": "09:25",
+      "jenis_mobil": "TOYOTA",
+      "conveyor": "072Y-C5",
+      "area_ditemukan": "CK",
+      "jenis_defect": "INSER CIRCUIT",
+      "sub_defect": "1.A - CROSS CIRCUIT",
+      "jumlah": 1
+    }
+  ]
+}

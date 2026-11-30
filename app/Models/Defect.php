@@ -61,6 +61,8 @@ class Defect extends Model
         'ujung',
         'rework_group_id',
         'is_susulan',
+        'import_batch_id',
+        'client_uuid',
     ];
 
     protected $casts = [
