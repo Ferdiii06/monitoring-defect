@@ -55,6 +55,7 @@
                             class="w-full appearance-none pl-4 pr-10 py-2 border border-[#8b0000] rounded-lg text-xs font-semibold text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-[#8b0000]/20 focus:border-[#8b0000] cursor-pointer">
                         <option value="all" {{ $selectedStatus === 'all' ? 'selected' : '' }}>Semua Status</option>
                         <option value="OPEN" {{ strtoupper($selectedStatus) === 'OPEN' ? 'selected' : '' }}>OPEN</option>
+                        <option value="STOP" {{ strtoupper($selectedStatus) === 'STOP' ? 'selected' : '' }}>STOP</option>
                         <option value="CLOSE" {{ strtoupper($selectedStatus) === 'CLOSE' ? 'selected' : '' }}>CLOSE</option>
                     </select>
                     <div class="absolute inset-y-0 right-0 pr-3.5 flex items-center pointer-events-none text-[#8b0000]">
@@ -162,6 +163,7 @@
                             $rowNum = ($paginatedGroups->currentPage() - 1) * $paginatedGroups->perPage() + $loop->iteration;
 
                             $isClose = in_array($first?->status_rework, ['Selesai', 'CLOSE'], true);
+                            $isStop = $first?->status_rework === 'STOP';
                             $waktuInObj = $first?->waktu_in
                                 ? \Carbon\Carbon::parse($first->waktu_in)
                                 : ($first?->waktu ? \Carbon\Carbon::parse($first->waktu) : null);
@@ -171,7 +173,7 @@
 
                             $durasiDisplay = '-';
                             if ($isClose && $waktuInObj && $waktuOutObj) {
-                                $totalSeconds = max(0, (int) $waktuInObj->diffInSeconds($waktuOutObj));
+                                $totalSeconds = max(0, (int) $waktuInObj->diffInSeconds($waktuOutObj) - (int) ($first?->durasi_jeda_detik ?? 0));
                                 if ($totalSeconds < 60) {
                                     $durasiDisplay = $totalSeconds . ' dtk';
                                 } else {
@@ -242,6 +244,11 @@
                                         <span class="inline-flex items-center space-x-1 px-2.5 py-1 rounded-full text-xs font-extrabold bg-emerald-50 text-emerald-800 border border-emerald-200">
                                             <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
                                             <span>CLOSE</span>
+                                        </span>
+                                    @elseif($isStop)
+                                        <span class="inline-flex items-center space-x-1 px-2.5 py-1 rounded-full text-xs font-extrabold bg-rose-50 text-rose-800 border border-rose-200">
+                                            <span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>
+                                            <span>STOP</span>
                                         </span>
                                     @else
                                         <span class="inline-flex items-center space-x-1 px-2.5 py-1 rounded-full text-xs font-extrabold bg-amber-50 text-amber-800 border border-amber-200">
@@ -322,16 +329,25 @@
                             <td class="py-4 text-xs px-3 align-top">
                                 <div class="space-y-1.5 max-w-md">
                                     @forelse($items as $item)
-                                        @php
-                                            $code = $item->subDefectType?->code ?? \App\Support\SubDefectHelper::deriveCode($item->jenis_sub_defect) ?? '-';
-                                            $name = $item->jenis_sub_defect ?? $item->subDefectType?->name ?? '-';
-                                        @endphp
-                                        <div class="flex items-start text-xs font-bold text-gray-800">
-                                            <span class="bg-[#8b0000]/10 text-[#8b0000] border border-[#8b0000]/20 font-black px-1.5 py-0.5 rounded text-[10px] mr-2 shrink-0 font-mono">
-                                                [{{ $code }}]
-                                            </span>
-                                            <span class="leading-tight text-gray-800">{{ $name }}</span>
-                                        </div>
+                                        @if($item->jenis_defect === 'Lain-lain')
+                                            <div class="flex items-start text-xs font-bold text-gray-800">
+                                                <span class="bg-amber-100 text-amber-800 border border-amber-200 font-black px-1.5 py-0.5 rounded text-[10px] mr-2 shrink-0">
+                                                    Lain-lain
+                                                </span>
+                                                <span class="leading-tight text-gray-800">Lain-lain: {{ $item->rework_lain_lain ?: '-' }}</span>
+                                            </div>
+                                        @else
+                                            @php
+                                                $code = $item->subDefectType?->code ?? \App\Support\SubDefectHelper::deriveCode($item->jenis_sub_defect) ?? '-';
+                                                $name = $item->jenis_sub_defect ?? $item->subDefectType?->name ?? '-';
+                                            @endphp
+                                            <div class="flex items-start text-xs font-bold text-gray-800">
+                                                <span class="bg-[#8b0000]/10 text-[#8b0000] border border-[#8b0000]/20 font-black px-1.5 py-0.5 rounded text-[10px] mr-2 shrink-0 font-mono">
+                                                    [{{ $code }}]
+                                                </span>
+                                                <span class="leading-tight text-gray-800">{{ $name }}</span>
+                                            </div>
+                                        @endif
                                     @empty
                                         <span class="text-gray-400 italic text-xs">-</span>
                                     @endforelse
@@ -415,8 +431,8 @@
                                                 <div>
                                                     <span class="block text-[10px] font-bold uppercase text-gray-400">Status &amp; Durasi</span>
                                                     <div class="mt-1 flex items-center gap-2 flex-wrap">
-                                                        <span class="font-extrabold {{ $isClose ? 'text-emerald-700' : 'text-amber-700' }}">
-                                                            {{ $isClose ? 'CLOSE' : 'OPEN' }}
+                                                        <span class="font-extrabold {{ $isClose ? 'text-emerald-700' : ($isStop ? 'text-rose-700' : 'text-amber-700') }}">
+                                                            {{ $isClose ? 'CLOSE' : ($isStop ? 'STOP' : 'OPEN') }}
                                                         </span>
                                                         @if($first?->is_susulan)
                                                             <span class="bg-purple-50 text-purple-700 border border-purple-200 text-[10px] font-black px-2 py-0.5 rounded-full uppercase">Susulan</span>
@@ -497,16 +513,25 @@
                                                 <span class="block text-[10px] font-bold uppercase text-gray-400 mb-2">Daftar Defect ({{ $items->count() }})</span>
                                                 <div class="space-y-1.5">
                                                     @forelse($items as $item)
-                                                        @php
-                                                            $code = $item->subDefectType?->code ?? \App\Support\SubDefectHelper::deriveCode($item->jenis_sub_defect) ?? '-';
-                                                            $name = $item->jenis_sub_defect ?? $item->subDefectType?->name ?? '-';
-                                                        @endphp
-                                                        <div class="flex items-start text-xs font-bold text-gray-800">
-                                                            <span class="bg-[#8b0000]/10 text-[#8b0000] border border-[#8b0000]/20 font-black px-1.5 py-0.5 rounded text-[10px] mr-2 shrink-0 font-mono">
-                                                                [{{ $code }}]
-                                                            </span>
-                                                            <span class="leading-tight text-gray-800">{{ $name }}</span>
-                                                        </div>
+                                                        @if($item->jenis_defect === 'Lain-lain')
+                                                            <div class="flex items-start text-xs font-bold text-gray-800">
+                                                                <span class="bg-amber-100 text-amber-800 border border-amber-200 font-black px-1.5 py-0.5 rounded text-[10px] mr-2 shrink-0">
+                                                                    Lain-lain
+                                                                </span>
+                                                                <span class="leading-tight text-gray-800">Lain-lain: {{ $item->rework_lain_lain ?: '-' }}</span>
+                                                            </div>
+                                                        @else
+                                                            @php
+                                                                $code = $item->subDefectType?->code ?? \App\Support\SubDefectHelper::deriveCode($item->jenis_sub_defect) ?? '-';
+                                                                $name = $item->jenis_sub_defect ?? $item->subDefectType?->name ?? '-';
+                                                            @endphp
+                                                            <div class="flex items-start text-xs font-bold text-gray-800">
+                                                                <span class="bg-[#8b0000]/10 text-[#8b0000] border border-[#8b0000]/20 font-black px-1.5 py-0.5 rounded text-[10px] mr-2 shrink-0 font-mono">
+                                                                    [{{ $code }}]
+                                                                </span>
+                                                                <span class="leading-tight text-gray-800">{{ $name }}</span>
+                                                            </div>
+                                                        @endif
                                                     @empty
                                                         <span class="text-gray-400 italic">-</span>
                                                     @endforelse

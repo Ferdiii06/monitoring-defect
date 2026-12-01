@@ -450,14 +450,37 @@
                             </div>
                         </div>
 
-                        <!-- Baris 6: Field Defect Search -->
-                        <div class="space-y-1.5">
-                            <label for="defect_search" class="block text-[11px] font-bold text-gray-600 uppercase tracking-wider">
-                                Defect (Kode / Nama) <span class="text-brand">*</span>
-                            </label>
-                            <div class="relative">
+                        <!-- Baris 6: Field Defect Search & Lain-lain -->
+                        <div class="space-y-2.5">
+                            <div class="flex items-center justify-between gap-2">
+                                <label for="defect_search" class="block text-[11px] font-bold text-gray-600 uppercase tracking-wider">
+                                    Defect (Kode / Nama) <span class="text-brand">*</span>
+                                </label>
+                                <label class="inline-flex items-center space-x-1.5 text-xs font-bold text-gray-700 cursor-pointer select-none">
+                                    <input type="checkbox" id="rework_is_lain_lain" name="rework_is_lain_lain" value="1"
+                                           {{ old('rework_is_lain_lain') ? 'checked' : '' }}
+                                           class="w-4 h-4 rounded border-gray-300 text-brand focus:ring-brand/20">
+                                    <span>Lain-lain</span>
+                                </label>
+                            </div>
+
+                            <div id="rework_lain_lain_wrapper" class="{{ old('rework_is_lain_lain') ? '' : 'hidden' }} space-y-1.5">
+                                <label for="rework_lain_lain" class="block text-[11px] font-bold text-gray-600 uppercase tracking-wider">
+                                    Rework yang dilakukan <span class="text-brand">*</span>
+                                </label>
+                                <input type="text"
+                                       id="rework_lain_lain"
+                                       name="rework_lain_lain"
+                                       maxlength="255"
+                                       value="{{ old('rework_lain_lain') }}"
+                                       placeholder="Tuliskan rework yang dilakukan"
+                                       class="w-full min-h-[48px] bg-white border border-border rounded-xl px-3.5 py-2.5 text-base font-semibold text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-brand/20 focus:border-brand transition-all touch-manipulation">
+                            </div>
+
+                            <div id="defect_search_wrapper" class="relative {{ old('rework_is_lain_lain') ? 'opacity-50 pointer-events-none' : '' }}">
                                 <input type="text"
                                        id="defect_search"
+                                       {{ old('rework_is_lain_lain') ? 'disabled' : '' }}
                                        class="w-full min-h-[48px] bg-white border border-border rounded-xl px-3.5 py-2.5 pr-10 text-base font-semibold text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-brand/20 focus:border-brand transition-all touch-manipulation"
                                        placeholder="Ketik kode (1A) / nama defect"
                                        autocomplete="off">
@@ -598,6 +621,11 @@
                                                 <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
                                                 <span>CLOSE</span>
                                             </span>
+                                        @elseif($first->status_rework === 'STOP')
+                                            <span class="inline-flex items-center space-x-1 px-2.5 py-1 rounded-full text-xs font-extrabold bg-rose-50 text-rose-800 border border-rose-200">
+                                                <span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>
+                                                <span>STOP</span>
+                                            </span>
                                         @else
                                             <span class="inline-flex items-center space-x-1 px-2.5 py-1 rounded-full text-xs font-extrabold bg-amber-50 text-amber-800 border border-amber-200">
                                                 <span class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span>
@@ -632,6 +660,10 @@
                                             <span class="font-extrabold text-emerald-700 text-[11px]">
                                                 {{ $first->durasi_rework_menit ?? 0 }} menit
                                             </span>
+                                        @elseif($first->status_rework === 'STOP')
+                                            <span class="font-bold text-rose-600 text-[11px]">
+                                                Dijeda (STOP)
+                                            </span>
                                         @else
                                             <span class="font-bold text-amber-600 text-[11px]">
                                                 Sedang berjalan
@@ -654,23 +686,52 @@
                                     <span class="block text-[10px] font-bold text-gray-400 uppercase tracking-wider">Daftar Defect:</span>
                                     <div class="bg-gray-50/80 rounded-xl p-2.5 border border-gray-100 space-y-1.5">
                                         @foreach($items as $item)
-                                            @php
-                                                $code = $item->subDefectType?->code ?? \App\Support\SubDefectHelper::deriveCode($item->jenis_sub_defect) ?? '-';
-                                                $name = $item->jenis_sub_defect ?? $item->subDefectType?->name ?? '-';
-                                            @endphp
-                                            <div class="flex items-start text-xs font-bold text-gray-800">
-                                                <span class="bg-brand/10 text-brand border border-brand/20 font-black px-1.5 py-0.5 rounded text-[10px] mr-2 shrink-0">
-                                                    [{{ $code }}]
-                                                </span>
-                                                <span class="leading-tight">{{ $name }}</span>
-                                            </div>
+                                            @if($item->jenis_defect === 'Lain-lain')
+                                                <div class="flex items-start text-xs font-bold text-gray-800">
+                                                    <span class="bg-amber-100 text-amber-800 border border-amber-200 font-black px-1.5 py-0.5 rounded text-[10px] mr-2 shrink-0">
+                                                        Lain-lain
+                                                    </span>
+                                                    <span class="leading-tight">Lain-lain: {{ $item->rework_lain_lain ?: '-' }}</span>
+                                                </div>
+                                            @else
+                                                @php
+                                                    $code = $item->subDefectType?->code ?? \App\Support\SubDefectHelper::deriveCode($item->jenis_sub_defect) ?? '-';
+                                                    $name = $item->jenis_sub_defect ?? $item->subDefectType?->name ?? '-';
+                                                @endphp
+                                                <div class="flex items-start text-xs font-bold text-gray-800">
+                                                    <span class="bg-brand/10 text-brand border border-brand/20 font-black px-1.5 py-0.5 rounded text-[10px] mr-2 shrink-0">
+                                                        [{{ $code }}]
+                                                    </span>
+                                                    <span class="leading-tight">{{ $name }}</span>
+                                                </div>
+                                            @endif
                                         @endforeach
                                     </div>
                                 </div>
 
-                                <!-- Tombol Out (Hanya untuk Rework berstatus OPEN) -->
+                                <!-- Tombol Stop/Lanjut & Out (Hanya untuk Rework berstatus OPEN atau STOP) -->
                                 @if(!$isAdmin && !in_array($first->status_rework, ['Selesai', 'CLOSE'], true))
-                                    <div class="pt-1">
+                                    <div class="pt-1 space-y-2">
+                                        @if(!$first->is_susulan)
+                                            @if($first->status_rework === 'STOP')
+                                                <form action="{{ route('rework.lanjut', $groupId) }}" method="POST">
+                                                    @csrf
+                                                    <button type="submit"
+                                                            class="w-full min-h-[44px] bg-amber-500 hover:bg-amber-600 active:scale-95 text-white font-extrabold text-sm rounded-xl flex items-center justify-center space-x-1.5 shadow-sm transition-all cursor-pointer touch-manipulation">
+                                                        <span>Lanjut</span>
+                                                    </button>
+                                                </form>
+                                            @else
+                                                <form action="{{ route('rework.stop', $groupId) }}" method="POST">
+                                                    @csrf
+                                                    <button type="submit"
+                                                            class="w-full min-h-[44px] bg-rose-600 hover:bg-rose-700 active:scale-95 text-white font-extrabold text-sm rounded-xl flex items-center justify-center space-x-1.5 shadow-sm transition-all cursor-pointer touch-manipulation">
+                                                        <span>Stop (Jeda)</span>
+                                                    </button>
+                                                </form>
+                                            @endif
+                                        @endif
+
                                         <form action="{{ route('rework.store_out', $groupId) }}" method="POST" onsubmit="return confirm('Selesaikan rework untuk harness ini?');" class="w-full space-y-2">
                                             @csrf
                                             <div>
@@ -1150,8 +1211,43 @@
             }
         });
 
+        const lainLainToggle = document.getElementById('rework_is_lain_lain');
+        const lainLainWrapper = document.getElementById('rework_lain_lain_wrapper');
+        const lainLainInput = document.getElementById('rework_lain_lain');
+        const defectSearchWrapper = document.getElementById('defect_search_wrapper');
+
+        function syncLainLainState() {
+            const isLain = lainLainToggle && lainLainToggle.checked;
+            if (lainLainWrapper) lainLainWrapper.classList.toggle('hidden', !isLain);
+            if (defectSearchWrapper) {
+                defectSearchWrapper.classList.toggle('opacity-50', isLain);
+                defectSearchWrapper.classList.toggle('pointer-events-none', isLain);
+            }
+            if (defectSearch) {
+                defectSearch.disabled = isLain;
+                if (isLain) defectSearch.value = '';
+            }
+            if (isLain) {
+                selectedDefects = [];
+                renderSelected();
+            }
+        }
+        if (lainLainToggle) {
+            lainLainToggle.addEventListener('change', syncLainLainState);
+            syncLainLainState();
+        }
+
         // Form validation before submit
         reworkForm.addEventListener('submit', function(e) {
+            const isLain = lainLainToggle && lainLainToggle.checked;
+            if (isLain) {
+                if (!lainLainInput || !lainLainInput.value.trim()) {
+                    e.preventDefault();
+                    alert('Rework yang dilakukan wajib diisi.');
+                    if (lainLainInput) lainLainInput.focus();
+                }
+                return;
+            }
             if (selectedDefects.length === 0) {
                 e.preventDefault();
                 alert('Minimal satu defect harus dipilih.');

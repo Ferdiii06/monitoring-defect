@@ -58,6 +58,8 @@ Route::middleware([\App\Http\Middleware\EnsureUserIsLoggedIn::class])->group(fun
     Route::middleware(['rework'])->prefix('rework')->name('rework.')->group(function () {
         Route::get('/', [ReworkController::class, 'index'])->name('index');
         Route::post('/in', [ReworkController::class, 'storeIn'])->name('store_in');
+        Route::post('/stop/{groupId}', [ReworkController::class, 'stop'])->name('stop');
+        Route::post('/lanjut/{groupId}', [ReworkController::class, 'lanjut'])->name('lanjut');
         Route::post('/out/{groupId}', [ReworkController::class, 'storeOut'])->name('store_out');
         Route::get('/edit/{groupId}', [ReworkController::class, 'edit'])->name('edit');
         Route::put('/update/{groupId}', [ReworkController::class, 'update'])->name('update');

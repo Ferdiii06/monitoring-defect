@@ -39,6 +39,11 @@
                             <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
                             <span>CLOSE</span>
                         </span>
+                    @elseif($first->status_rework === 'STOP')
+                        <span class="inline-flex items-center space-x-1 px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-rose-50 text-rose-800 border border-rose-200">
+                            <span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>
+                            <span>STOP</span>
+                        </span>
                     @else
                         <span class="inline-flex items-center space-x-1 px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-amber-50 text-amber-800 border border-amber-200">
                             <span class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span>
@@ -401,14 +406,40 @@
                     </div>
                 </div>
 
-                <!-- Baris 6: Field Defect Search -->
-                <div class="space-y-1.5">
-                    <label for="defect_search" class="block text-[11px] font-bold text-gray-600 uppercase tracking-wider">
-                        Defect (Kode / Nama) <span class="text-brand">*</span>
-                    </label>
-                    <div class="relative">
+                <!-- Baris 6: Field Defect Search & Lain-lain -->
+                @php
+                    $isInitialLainLain = (bool) old('rework_is_lain_lain', $first->jenis_defect === 'Lain-lain');
+                @endphp
+                <div class="space-y-2.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <label for="defect_search" class="block text-[11px] font-bold text-gray-600 uppercase tracking-wider">
+                            Defect (Kode / Nama) <span class="text-brand">*</span>
+                        </label>
+                        <label class="inline-flex items-center space-x-1.5 text-xs font-bold text-gray-700 cursor-pointer select-none">
+                            <input type="checkbox" id="rework_is_lain_lain" name="rework_is_lain_lain" value="1"
+                                   {{ $isInitialLainLain ? 'checked' : '' }}
+                                   class="w-4 h-4 rounded border-gray-300 text-brand focus:ring-brand/20">
+                            <span>Lain-lain</span>
+                        </label>
+                    </div>
+
+                    <div id="rework_lain_lain_wrapper" class="{{ $isInitialLainLain ? '' : 'hidden' }} space-y-1.5">
+                        <label for="rework_lain_lain" class="block text-[11px] font-bold text-gray-600 uppercase tracking-wider">
+                            Rework yang dilakukan <span class="text-brand">*</span>
+                        </label>
+                        <input type="text"
+                               id="rework_lain_lain"
+                               name="rework_lain_lain"
+                               maxlength="255"
+                               value="{{ old('rework_lain_lain', $first->rework_lain_lain) }}"
+                               placeholder="Tuliskan rework yang dilakukan"
+                               class="w-full min-h-[48px] bg-white border border-border rounded-xl px-3.5 py-2.5 text-base font-semibold text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-brand/20 focus:border-brand transition-all touch-manipulation">
+                    </div>
+
+                    <div id="defect_search_wrapper" class="relative {{ $isInitialLainLain ? 'opacity-50 pointer-events-none' : '' }}">
                         <input type="text"
                                id="defect_search"
+                               {{ $isInitialLainLain ? 'disabled' : '' }}
                                class="w-full min-h-[48px] bg-white border border-border rounded-xl px-3.5 py-2.5 pr-10 text-base font-semibold text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-brand/20 focus:border-brand transition-all touch-manipulation"
                                placeholder="Ketik kode (1A) / nama defect"
                                autocomplete="off">
@@ -814,8 +845,43 @@
             }
         });
 
+        const lainLainToggle = document.getElementById('rework_is_lain_lain');
+        const lainLainWrapper = document.getElementById('rework_lain_lain_wrapper');
+        const lainLainInput = document.getElementById('rework_lain_lain');
+        const defectSearchWrapper = document.getElementById('defect_search_wrapper');
+
+        function syncLainLainState() {
+            const isLain = lainLainToggle && lainLainToggle.checked;
+            if (lainLainWrapper) lainLainWrapper.classList.toggle('hidden', !isLain);
+            if (defectSearchWrapper) {
+                defectSearchWrapper.classList.toggle('opacity-50', isLain);
+                defectSearchWrapper.classList.toggle('pointer-events-none', isLain);
+            }
+            if (defectSearch) {
+                defectSearch.disabled = isLain;
+                if (isLain) defectSearch.value = '';
+            }
+            if (isLain) {
+                selectedDefects = [];
+                renderSelected();
+            }
+        }
+        if (lainLainToggle) {
+            lainLainToggle.addEventListener('change', syncLainLainState);
+            syncLainLainState();
+        }
+
         // Form validation before submit
         reworkEditForm.addEventListener('submit', function(e) {
+            const isLain = lainLainToggle && lainLainToggle.checked;
+            if (isLain) {
+                if (!lainLainInput || !lainLainInput.value.trim()) {
+                    e.preventDefault();
+                    alert('Rework yang dilakukan wajib diisi.');
+                    if (lainLainInput) lainLainInput.focus();
+                }
+                return;
+            }
             if (selectedDefects.length === 0) {
                 e.preventDefault();
                 alert('Minimal satu defect harus dipilih.');

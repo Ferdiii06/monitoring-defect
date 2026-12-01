@@ -1354,6 +1354,8 @@ class AdminDashboardAnalyticsTest extends TestCase
 
     public function test_kpi_dan_tabel_terbaru_dan_donut_menghormati_mode_dashboard(): void
     {
+        Carbon::setTestNow(Carbon::create(2026, 11, 15, 12, 0, 0));
+        try {
         AreaDitemukan::create(['name' => 'Area FA 1', 'tipe' => AreaDitemukan::TIPE_INTERNAL_DEFECT]);
         AreaDitemukan::create(['name' => 'Area Rework 1', 'tipe' => AreaDitemukan::TIPE_INTERNAL_DEFECT]);
 
@@ -1434,10 +1436,15 @@ class AdminDashboardAnalyticsTest extends TestCase
         $this->assertContains($d3->id, $recentAllIds);
         $this->assertContains($d4->id, $recentAllIds);
         $this->assertNotContains($d2->id, $recentAllIds); // rework tetap dikecualikan
+        } finally {
+            Carbon::setTestNow();
+        }
     }
 
     public function test_get_stats_api_menghormati_mode(): void
     {
+        Carbon::setTestNow(Carbon::create(2026, 11, 15, 12, 0, 0));
+        try {
         AreaDitemukan::create(['name' => 'Area FA 1', 'tipe' => AreaDitemukan::TIPE_INTERNAL_DEFECT]);
 
         Defect::create([
@@ -1508,6 +1515,9 @@ class AdminDashboardAnalyticsTest extends TestCase
         $resPre->assertStatus(200);
         $this->assertEquals(7, $resPre->json('defectBulanIni'));
         $this->assertEquals(7, $resPre->json('defectToday'));
+        } finally {
+            Carbon::setTestNow();
+        }
     }
 
     public function test_tanpa_rework_hasil_index_dan_get_stats_identik_tanpa_mode_dan_mode_internal(): void

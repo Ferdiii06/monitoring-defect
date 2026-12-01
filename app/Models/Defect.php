@@ -63,6 +63,9 @@ class Defect extends Model
         'is_susulan',
         'import_batch_id',
         'client_uuid',
+        'rework_lain_lain',
+        'waktu_stop',
+        'durasi_jeda_detik',
     ];
 
     protected $casts = [

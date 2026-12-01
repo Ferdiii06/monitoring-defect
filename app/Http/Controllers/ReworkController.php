@@ -93,16 +93,20 @@ class ReworkController extends Controller
 
         $isSusulan = $request->input('mode_input') === 'susulan';
 
+        $isLainLain = $request->boolean('rework_is_lain_lain');
+
         $request->merge([
-            'kanban_assy' => is_string($request->kanban_assy) ? trim($request->kanban_assy) : $request->kanban_assy,
-            'nameplate'   => is_string($request->nameplate) ? strtoupper(trim($request->nameplate)) : $request->nameplate,
+            'kanban_assy'      => is_string($request->kanban_assy) ? trim($request->kanban_assy) : $request->kanban_assy,
+            'nameplate'        => is_string($request->nameplate) ? strtoupper(trim($request->nameplate)) : $request->nameplate,
+            'rework_lain_lain' => is_string($request->rework_lain_lain) ? trim($request->rework_lain_lain) : $request->rework_lain_lain,
         ]);
 
         $rules = [
             'kanban_assy'          => 'required|string|max:255',
             'nameplate'            => 'required|string|max:255',
-            'sub_defect_ids'       => 'required|array|min:1',
+            'sub_defect_ids'       => $isLainLain ? 'nullable|array' : 'required|array|min:1',
             'sub_defect_ids.*'     => 'required|integer|exists:sub_defect_types,id',
+            'rework_lain_lain'     => $isLainLain ? 'required|string|max:255' : 'nullable|string|max:255',
             'nameplate_baru'       => 'nullable|string|max:255',
             'no_defective_tag'     => 'nullable|string|max:255',
             'ujung'                => 'nullable|string|max:255',
@@ -135,8 +139,10 @@ class ReworkController extends Controller
             'nameplate.required'      => 'Nameplate wajib diisi.',
             'sub_defect_ids.required' => 'Minimal satu defect harus dipilih.',
             'sub_defect_ids.min'      => 'Minimal satu defect harus dipilih.',
-            'sub_defect_ids.*.exists' => 'Defect yang dipilih tidak valid.',
-            'area_ditemukan.required' => 'Area ditemukan wajib dipilih.',
+            'sub_defect_ids.*.exists'   => 'Defect yang dipilih tidak valid.',
+            'rework_lain_lain.required' => 'Rework yang dilakukan wajib diisi.',
+            'rework_lain_lain.max'      => 'Rework yang dilakukan maksimal 255 karakter.',
+            'area_ditemukan.required'   => 'Area ditemukan wajib dipilih.',
         ];
 
         if ($isSusulan) {
@@ -221,24 +227,27 @@ class ReworkController extends Controller
             $shift = $request->filled('shift') ? $request->input('shift') : session('current_shift', '1A');
         }
 
-        // Duplicate check in one harness
-        if (count($validated['sub_defect_ids']) !== count(array_unique($validated['sub_defect_ids']))) {
-            return back()->withErrors(['sub_defect_ids' => 'Defect tidak boleh duplikat dalam satu harness.'])->withInput();
-        }
+        $subDefects = collect();
+        if (!$isLainLain) {
+            // Duplicate check in one harness
+            if (count($validated['sub_defect_ids']) !== count(array_unique($validated['sub_defect_ids']))) {
+                return back()->withErrors(['sub_defect_ids' => 'Defect tidak boleh duplikat dalam satu harness.'])->withInput();
+            }
 
-        $uniqueIds = array_unique($validated['sub_defect_ids']);
-        $subDefects = SubDefectType::with('defectType')
-            ->whereIn('id', $uniqueIds)
-            ->get()
-            ->keyBy('id');
+            $uniqueIds = array_unique($validated['sub_defect_ids']);
+            $subDefects = SubDefectType::with('defectType')
+                ->whereIn('id', $uniqueIds)
+                ->get()
+                ->keyBy('id');
 
-        if ($subDefects->count() !== count($uniqueIds)) {
-            return back()->withErrors(['sub_defect_ids' => 'Defect yang dipilih tidak valid.'])->withInput();
-        }
+            if ($subDefects->count() !== count($uniqueIds)) {
+                return back()->withErrors(['sub_defect_ids' => 'Defect yang dipilih tidak valid.'])->withInput();
+            }
 
-        foreach ($subDefects as $subDefect) {
-            if (!$subDefect->defectType || $subDefect->defectType->type !== 'Final Assy') {
-                return back()->withErrors(['sub_defect_ids' => 'Defect harus berasal dari tipe Final Assy.'])->withInput();
+            foreach ($subDefects as $subDefect) {
+                if (!$subDefect->defectType || $subDefect->defectType->type !== 'Final Assy') {
+                    return back()->withErrors(['sub_defect_ids' => 'Defect harus berasal dari tipe Final Assy.'])->withInput();
+                }
             }
         }
 
@@ -254,12 +263,7 @@ class ReworkController extends Controller
             ? strtoupper(trim((string) $request->input('nameplate_baru')))
             : null;
 
-        foreach ($validated['sub_defect_ids'] as $subDefectId) {
-            $sub = $subDefects->get($subDefectId);
-            if (!$sub) {
-                continue;
-            }
-
+        if ($isLainLain) {
             Defect::create([
                 'rework_group_id'      => $groupId,
                 'waktu'                => $waktuIn,
@@ -287,14 +291,59 @@ class ReworkController extends Controller
                 'shift'                => $shift,
                 'jenis_assy'           => 'Final Assy',
                 'quantity'             => 1,
-                'defect_type_id'       => $sub->defect_type_id,
-                'sub_defect_type_id'   => $sub->id,
-                'jenis_defect'         => $sub->defectType?->name,
-                'jenis_sub_defect'     => $sub->name,
+                'defect_type_id'       => null,
+                'sub_defect_type_id'   => null,
+                'jenis_defect'         => 'Lain-lain',
+                'jenis_sub_defect'     => null,
+                'rework_lain_lain'     => $validated['rework_lain_lain'],
                 'conveyor'             => $resolvedConveyor,
                 'carline_id'           => $resolvedCarlineId,
                 'jenis_mobil'          => $resolvedJenisMobil,
             ]);
+        } else {
+            foreach ($validated['sub_defect_ids'] as $subDefectId) {
+                $sub = $subDefects->get($subDefectId);
+                if (!$sub) {
+                    continue;
+                }
+
+                Defect::create([
+                    'rework_group_id'      => $groupId,
+                    'waktu'                => $waktuIn,
+                    'waktu_in'             => $waktuIn,
+                    'waktu_out'            => $waktuOut,
+                    'durasi_rework_menit'  => $durasiMenit,
+                    'status_rework'        => $isSusulan ? 'CLOSE' : 'OPEN',
+                    'is_susulan'           => $isSusulan,
+                    'kanban_assy'          => $validated['kanban_assy'],
+                    'kanban_serial'        => $kanbanEval['kanban_serial'],
+                    'kanban_status'        => $kanbanEval['kanban_status'],
+                    'nameplate_lama'       => $validated['nameplate'],
+                    'nameplate_baru'       => $nameplateBaru,
+                    'no_defective_tag'     => $request->input('no_defective_tag') ?: null,
+                    'ujung'                => $request->input('ujung') ?: null,
+                    'status_4m'            => $request->input('status_4m') ?: 'NO',
+                    'area_ditemukan'       => $reworkArea,
+                    'posisi_detail_rework' => $request->input('posisi_detail_rework') ?: null,
+                    'fc_h'                 => $request->input('fc_h') ?: null,
+                    'fc_w'                 => $request->input('fc_w') ?: null,
+                    'rc_h'                 => $request->input('rc_h') ?: null,
+                    'rc_w'                 => $request->input('rc_w') ?: null,
+                    'no_box'               => $request->input('no_box') ?: null,
+                    'user_name'            => $userName,
+                    'shift'                => $shift,
+                    'jenis_assy'           => 'Final Assy',
+                    'quantity'             => 1,
+                    'defect_type_id'       => $sub->defect_type_id,
+                    'sub_defect_type_id'   => $sub->id,
+                    'jenis_defect'         => $sub->defectType?->name,
+                    'jenis_sub_defect'     => $sub->name,
+                    'rework_lain_lain'     => null,
+                    'conveyor'             => $resolvedConveyor,
+                    'carline_id'           => $resolvedCarlineId,
+                    'jenis_mobil'          => $resolvedJenisMobil,
+                ]);
+            }
         }
 
         if ($isSusulan) {
@@ -341,13 +390,21 @@ class ReworkController extends Controller
         ]);
 
         $waktuOut = now();
-        $waktuIn = $defects->first()->waktu_in ? Carbon::parse($defects->first()->waktu_in) : $waktuOut;
-        $durasiMenit = (int) max(0, round($waktuIn->diffInSeconds($waktuOut) / 60));
+        $first = $defects->first();
+        $waktuIn = $first->waktu_in ? Carbon::parse($first->waktu_in) : $waktuOut;
+        $jedaDetik = (int) ($first->durasi_jeda_detik ?? 0);
+        if ($first->status_rework === 'STOP' && $first->waktu_stop) {
+            $jedaDetik += (int) max(0, Carbon::parse($first->waktu_stop)->diffInSeconds($waktuOut));
+        }
+        $netSeconds = max(0, $waktuIn->diffInSeconds($waktuOut) - $jedaDetik);
+        $durasiMenit = (int) max(0, round($netSeconds / 60));
 
         $updateData = [
             'waktu_out'           => $waktuOut,
             'status_rework'       => 'CLOSE',
             'durasi_rework_menit' => $durasiMenit,
+            'durasi_jeda_detik'   => $jedaDetik,
+            'waktu_stop'          => null,
         ];
 
         if ($request->filled('nameplate_baru')) {
@@ -357,6 +414,69 @@ class ReworkController extends Controller
         Defect::where('rework_group_id', $groupId)->update($updateData);
 
         return redirect()->route('rework.index')->with('success', 'Rework harness berhasil diselesaikan (Out). Durasi: ' . $durasiMenit . ' menit.');
+    }
+
+    public function stop(string $groupId)
+    {
+        if (session('user_role') !== 'Rework') {
+            return RoleRouteHelper::redirectForRole();
+        }
+
+        $defects = Defect::where('rework_group_id', $groupId)->get();
+        if ($defects->isEmpty()) {
+            abort(404, 'Data harness tidak ditemukan.');
+        }
+
+        $first = $defects->first();
+        if ($first->user_name !== session('user_name')) {
+            abort(403, 'Anda tidak memiliki hak akses untuk menghentikan sementara rework harness ini.');
+        }
+
+        if ($first->is_susulan || $first->status_rework !== 'OPEN') {
+            abort(422, 'Hanya harness berstatus OPEN (non-susulan) yang dapat di-Stop.');
+        }
+
+        Defect::where('rework_group_id', $groupId)->update([
+            'status_rework' => 'STOP',
+            'waktu_stop'    => now(),
+        ]);
+
+        return redirect()->route('rework.index')->with('success', 'Rework harness dijeda (STOP).');
+    }
+
+    public function lanjut(string $groupId)
+    {
+        if (session('user_role') !== 'Rework') {
+            return RoleRouteHelper::redirectForRole();
+        }
+
+        $defects = Defect::where('rework_group_id', $groupId)->get();
+        if ($defects->isEmpty()) {
+            abort(404, 'Data harness tidak ditemukan.');
+        }
+
+        $first = $defects->first();
+        if ($first->user_name !== session('user_name')) {
+            abort(403, 'Anda tidak memiliki hak akses untuk melanjutkan rework harness ini.');
+        }
+
+        if ($first->is_susulan || $first->status_rework !== 'STOP') {
+            abort(422, 'Hanya harness berstatus STOP yang dapat dilanjutkan.');
+        }
+
+        $now = now();
+        $addedPause = $first->waktu_stop
+            ? (int) max(0, Carbon::parse($first->waktu_stop)->diffInSeconds($now))
+            : 0;
+        $totalPause = (int) ($first->durasi_jeda_detik ?? 0) + $addedPause;
+
+        Defect::where('rework_group_id', $groupId)->update([
+            'status_rework'     => 'OPEN',
+            'durasi_jeda_detik' => $totalPause,
+            'waktu_stop'        => null,
+        ]);
+
+        return redirect()->route('rework.index')->with('success', 'Rework harness dilanjutkan (OPEN).');
     }
 
     /**
@@ -427,16 +547,20 @@ class ReworkController extends Controller
             abort(403, 'Anda tidak memiliki hak akses untuk mengedit harness ini.');
         }
 
+        $isLainLain = $request->boolean('rework_is_lain_lain');
+
         $request->merge([
-            'kanban_assy' => is_string($request->kanban_assy) ? trim($request->kanban_assy) : $request->kanban_assy,
-            'nameplate'   => is_string($request->nameplate) ? strtoupper(trim($request->nameplate)) : $request->nameplate,
+            'kanban_assy'      => is_string($request->kanban_assy) ? trim($request->kanban_assy) : $request->kanban_assy,
+            'nameplate'        => is_string($request->nameplate) ? strtoupper(trim($request->nameplate)) : $request->nameplate,
+            'rework_lain_lain' => is_string($request->rework_lain_lain) ? trim($request->rework_lain_lain) : $request->rework_lain_lain,
         ]);
 
         $validated = $request->validate([
             'kanban_assy'          => 'required|string|max:255',
             'nameplate'            => 'required|string|max:255',
-            'sub_defect_ids'       => 'required|array|min:1',
+            'sub_defect_ids'       => $isLainLain ? 'nullable|array' : 'required|array|min:1',
             'sub_defect_ids.*'     => 'required|integer|exists:sub_defect_types,id',
+            'rework_lain_lain'     => $isLainLain ? 'required|string|max:255' : 'nullable|string|max:255',
             'nameplate_baru'       => 'nullable|string|max:255',
             'no_defective_tag'     => 'nullable|string|max:255',
             'ujung'                => 'nullable|string|max:255',
@@ -476,24 +600,27 @@ class ReworkController extends Controller
             'sub_defect_ids.*.exists' => 'Defect yang dipilih tidak valid.',
         ]);
 
-        // Duplicate check in one harness
-        if (count($validated['sub_defect_ids']) !== count(array_unique($validated['sub_defect_ids']))) {
-            return back()->withErrors(['sub_defect_ids' => 'Defect tidak boleh duplikat dalam satu harness.'])->withInput();
-        }
+        $subDefects = collect();
+        if (!$isLainLain) {
+            // Duplicate check in one harness
+            if (count($validated['sub_defect_ids']) !== count(array_unique($validated['sub_defect_ids']))) {
+                return back()->withErrors(['sub_defect_ids' => 'Defect tidak boleh duplikat dalam satu harness.'])->withInput();
+            }
 
-        $uniqueIds = array_unique($validated['sub_defect_ids']);
-        $subDefects = SubDefectType::with('defectType')
-            ->whereIn('id', $uniqueIds)
-            ->get()
-            ->keyBy('id');
+            $uniqueIds = array_unique($validated['sub_defect_ids']);
+            $subDefects = SubDefectType::with('defectType')
+                ->whereIn('id', $uniqueIds)
+                ->get()
+                ->keyBy('id');
 
-        if ($subDefects->count() !== count($uniqueIds)) {
-            return back()->withErrors(['sub_defect_ids' => 'Defect yang dipilih tidak valid.'])->withInput();
-        }
+            if ($subDefects->count() !== count($uniqueIds)) {
+                return back()->withErrors(['sub_defect_ids' => 'Defect yang dipilih tidak valid.'])->withInput();
+            }
 
-        foreach ($subDefects as $subDefect) {
-            if (!$subDefect->defectType || $subDefect->defectType->type !== 'Final Assy') {
-                return back()->withErrors(['sub_defect_ids' => 'Defect harus berasal dari tipe Final Assy.'])->withInput();
+            foreach ($subDefects as $subDefect) {
+                if (!$subDefect->defectType || $subDefect->defectType->type !== 'Final Assy') {
+                    return back()->withErrors(['sub_defect_ids' => 'Defect harus berasal dari tipe Final Assy.'])->withInput();
+                }
             }
         }
 
@@ -521,14 +648,10 @@ class ReworkController extends Controller
             $resolvedJenisMobil = $first->jenis_mobil;
         }
 
-        DB::transaction(function () use ($existingDefects, $groupId, $validated, $subDefects, $first, $reworkArea, $request, $resolvedConveyor, $resolvedCarlineId, $resolvedJenisMobil, $kanbanEval) {
+        DB::transaction(function () use ($existingDefects, $groupId, $validated, $subDefects, $first, $reworkArea, $request, $resolvedConveyor, $resolvedCarlineId, $resolvedJenisMobil, $kanbanEval, $isLainLain) {
             $kanban = $validated['kanban_assy'];
             $nameplate = $validated['nameplate'];
-            $newSubIds = array_map('intval', $validated['sub_defect_ids']);
-
             $template = $first;
-            $existingBySubId = $existingDefects->keyBy('sub_defect_type_id');
-            $existingSubIds = $existingBySubId->keys()->map(fn($k) => (int) $k)->all();
 
             $sharedUpdates = [
                 'kanban_assy'          => $kanban,
@@ -551,6 +674,26 @@ class ReworkController extends Controller
                 'carline_id'           => $resolvedCarlineId,
                 'jenis_mobil'          => $resolvedJenisMobil,
             ];
+
+            if ($isLainLain) {
+                $template->update(array_merge($sharedUpdates, [
+                    'defect_type_id'     => null,
+                    'sub_defect_type_id' => null,
+                    'jenis_defect'       => 'Lain-lain',
+                    'jenis_sub_defect'   => null,
+                    'rework_lain_lain'   => $validated['rework_lain_lain'],
+                ]));
+
+                $existingDefects->where('id', '!=', $template->id)->each->delete();
+                return;
+            }
+
+            $sharedUpdates['rework_lain_lain'] = null;
+            $newSubIds = array_map('intval', $validated['sub_defect_ids']);
+
+            $existingDefects->whereNull('sub_defect_type_id')->each->delete();
+            $existingBySubId = $existingDefects->whereNotNull('sub_defect_type_id')->keyBy('sub_defect_type_id');
+            $existingSubIds = $existingBySubId->keys()->map(fn($k) => (int) $k)->all();
 
             // 1. Defect yang dihapus (ada di existing tapi tidak ada di newSubIds)
             $toDeleteSubIds = array_diff($existingSubIds, $newSubIds);

@@ -70,6 +70,8 @@ class ReworkHistoryController extends Controller
         $selectedStatus = strtoupper((string) $request->input('status', 'all'));
         if ($selectedStatus === 'OPEN' || $selectedStatus === 'BERJALAN') {
             $query->whereIn('status_rework', ['OPEN', 'Berjalan']);
+        } elseif ($selectedStatus === 'STOP') {
+            $query->where('status_rework', 'STOP');
         } elseif ($selectedStatus === 'CLOSE' || $selectedStatus === 'SELESAI') {
             $query->whereIn('status_rework', ['CLOSE', 'Selesai']);
         }

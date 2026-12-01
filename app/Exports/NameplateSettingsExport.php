@@ -2,19 +2,21 @@
 
 namespace App\Exports;
 
+use App\Exports\Concerns\HasHeaderAutoFilter;
 use App\Models\NameplateSetting;
 use Maatwebsite\Excel\Concerns\Exportable;
 use Maatwebsite\Excel\Concerns\FromQuery;
 use Maatwebsite\Excel\Concerns\ShouldAutoSize;
+use Maatwebsite\Excel\Concerns\WithEvents;
 use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithMapping;
 use Maatwebsite\Excel\Concerns\WithStyles;
 use Maatwebsite\Excel\Concerns\WithTitle;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
-class NameplateSettingsExport implements FromQuery, WithHeadings, WithMapping, ShouldAutoSize, WithStyles, WithTitle
+class NameplateSettingsExport implements FromQuery, WithHeadings, WithMapping, ShouldAutoSize, WithStyles, WithTitle, WithEvents
 {
-    use Exportable;
+    use Exportable, HasHeaderAutoFilter;
 
     protected ?string $searchTerm;
     protected string $sortBy;

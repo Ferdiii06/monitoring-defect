@@ -138,11 +138,13 @@ class ReworkHistoryExport implements FromQuery, WithHeadings, WithMapping, Shoul
 
         $code = $row->subDefectType?->code ?? SubDefectHelper::deriveCode($row->jenis_sub_defect) ?? '-';
         $waktuIn = $row->waktu_in ?? $row->waktu;
-        $status = in_array($row->status_rework, ['Selesai', 'CLOSE'], true) ? 'CLOSE' : 'OPEN';
+        $status = in_array($row->status_rework, ['Selesai', 'CLOSE'], true)
+            ? 'CLOSE'
+            : ($row->status_rework === 'STOP' ? 'STOP' : 'OPEN');
 
         $waktuInVal = $waktuIn ? Date::dateTimeToExcel(Carbon::parse($waktuIn)) : '-';
 
-        if ($status === 'OPEN' || !$row->waktu_out) {
+        if (in_array($status, ['OPEN', 'STOP'], true) || !$row->waktu_out) {
             $waktuOutVal = '-';
             $durasiReworkMenit = '-';
         } else {
@@ -150,7 +152,7 @@ class ReworkHistoryExport implements FromQuery, WithHeadings, WithMapping, Shoul
             if ($waktuIn) {
                 $cIn = Carbon::parse($waktuIn);
                 $cOut = Carbon::parse($row->waktu_out);
-                $diffSeconds = max(0, $cIn->diffInSeconds($cOut));
+                $diffSeconds = max(0, $cIn->diffInSeconds($cOut) - (int) ($row->durasi_jeda_detik ?? 0));
                 $durasiReworkMenit = round($diffSeconds / 60, 2);
             } else {
                 $durasiReworkMenit = '-';
@@ -204,7 +206,9 @@ class ReworkHistoryExport implements FromQuery, WithHeadings, WithMapping, Shoul
             $conveyor,
             $code,
             $row->jenis_defect ?? '-',
-            $row->jenis_sub_defect ?? '-',
+            $row->jenis_defect === 'Lain-lain' && $row->rework_lain_lain
+                ? 'Lain-lain: ' . $row->rework_lain_lain
+                : ($row->jenis_sub_defect ?? '-'),
             $row->quantity ?? 1,
             $row->area_ditemukan ?? '-',
             $tipeAreaLabel,
