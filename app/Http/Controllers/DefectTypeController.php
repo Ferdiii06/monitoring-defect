@@ -3,6 +3,9 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use App\Models\ActivityLog;
+use App\Models\Defect;
 use App\Models\DefectType;
 use App\Models\SubDefectType;
 use App\Support\SubDefectHelper;
@@ -20,7 +23,33 @@ class DefectTypeController extends Controller
 
         $defectTypes = $query->orderBy('type')->orderBy('name')->get();
 
-        return view('master.defect_types', compact('defectTypes', 'filterType'));
+        $affectedCounts = [];
+        foreach ($defectTypes as $dt) {
+            $affectedCounts[$dt->id] = $this->affectedDefectTypeQuery($dt->type, $dt->name)->count();
+        }
+
+        return view('master.defect_types', compact('defectTypes', 'filterType', 'affectedCounts'));
+    }
+
+    protected function affectedDefectTypeQuery(string $assyType, string $oldDefectName)
+    {
+        return Defect::where('jenis_assy', $assyType)
+            ->where('jenis_defect', $oldDefectName)
+            ->where(function ($q) {
+                $q->whereNull('rework_group_id')
+                  ->orWhere('jenis_defect', '!=', 'Lain-lain');
+            });
+    }
+
+    protected function affectedSubDefectQuery(string $assyType, string $parentDefectName, string $oldSubName)
+    {
+        return Defect::where('jenis_assy', $assyType)
+            ->where('jenis_defect', $parentDefectName)
+            ->where('jenis_sub_defect', $oldSubName)
+            ->where(function ($q) {
+                $q->whereNull('rework_group_id')
+                  ->orWhere('jenis_defect', '!=', 'Lain-lain');
+            });
     }
 
     public function store(Request $request)
@@ -44,7 +73,27 @@ class DefectTypeController extends Controller
             'type' => 'required|in:Final Assy,Pre Assy',
         ]);
 
-        $defectType->update($validated);
+        $oldName = (string) $defectType->name;
+        $oldType = (string) $defectType->type;
+        $newName = (string) $validated['name'];
+
+        DB::transaction(function () use ($defectType, $validated, $oldName, $oldType, $newName, $request) {
+            $defectType->update($validated);
+
+            if ($oldName !== $newName) {
+                $updatedCount = $this->affectedDefectTypeQuery($oldType, $oldName)
+                    ->update(['jenis_defect' => $newName]);
+
+                ActivityLog::create([
+                    'waktu'        => now(),
+                    'user_name'    => session('user_name', 'Administrator'),
+                    'jenis_aksi'   => 'Update Master Defect',
+                    'aktivitas'    => "Rename Jenis Defect ({$oldType}): '{$oldName}' -> '{$newName}' ({$updatedCount} data defect ikut diperbarui)",
+                    'jenis_defect' => $newName,
+                    'ip_address'   => $request->ip() ?? '127.0.0.1',
+                ]);
+            }
+        });
 
         return redirect()->route('admin.master.defect_types.index', ['type' => $validated['type']])->with('success', 'Defect Type berhasil diperbarui!');
     }
@@ -116,10 +165,29 @@ class DefectTypeController extends Controller
             }
         }
 
-        $sub->update([
-            'name' => $validated['name'],
-            'code' => $derivedCode,
-        ]);
+        $oldName = (string) $sub->name;
+        $newName = (string) $validated['name'];
+
+        DB::transaction(function () use ($sub, $defectType, $oldName, $newName, $derivedCode, $request) {
+            $sub->update([
+                'name' => $newName,
+                'code' => $derivedCode,
+            ]);
+
+            if ($defectType && $oldName !== $newName) {
+                $updatedCount = $this->affectedSubDefectQuery((string) $defectType->type, (string) $defectType->name, $oldName)
+                    ->update(['jenis_sub_defect' => $newName]);
+
+                ActivityLog::create([
+                    'waktu'        => now(),
+                    'user_name'    => session('user_name', 'Administrator'),
+                    'jenis_aksi'   => 'Update Master Sub-Defect',
+                    'aktivitas'    => "Rename Sub-Defect ({$defectType->type} / {$defectType->name}): '{$oldName}' -> '{$newName}' ({$updatedCount} data defect ikut diperbarui)",
+                    'jenis_defect' => $defectType->name,
+                    'ip_address'   => $request->ip() ?? '127.0.0.1',
+                ]);
+            }
+        });
 
         return redirect()->route('admin.master.defect_types.index', ['type' => $defectType->type ?? null])->with('success', 'Sub-Defect Type berhasil diperbarui!');
     }

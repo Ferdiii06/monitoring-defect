@@ -14,7 +14,9 @@
     editModal: false, 
     editId: null, 
     editName: '', 
+    editOriginalName: '', 
     editType: 'Final Assy',
+    editAffectedCount: 0,
     expanded: {} 
 }">
 
@@ -160,7 +162,7 @@
                                             <div class="inline-flex items-center space-x-1.5">
                                                 <!-- Tombol Edit -->
                                                 <button type="button" 
-                                                    @click="editModal = true; editId = {{ $dt->id }}; editName = '{{ addslashes($dt->name) }}'; editType = '{{ $dt->type }}'"
+                                                    @click="editModal = true; editId = {{ $dt->id }}; editName = @js($dt->name); editOriginalName = @js($dt->name); editType = '{{ $dt->type }}'; editAffectedCount = {{ (int) ($affectedCounts[$dt->id] ?? 0) }}"
                                                     class="inline-flex items-center px-2.5 py-1.5 rounded-lg bg-[#8b0000] hover:bg-red-900 text-white text-xs font-semibold transition-colors">
                                                     Edit
                                                 </button>
@@ -262,7 +264,8 @@
                 </button>
             </div>
 
-            <form :action="'{{ url('/master/defect-types') }}/' + editId" method="POST" class="space-y-4">
+            <form :action="'{{ url('/master/defect-types') }}/' + editId" method="POST" class="space-y-4"
+                  @submit="if (editName !== editOriginalName && !confirm(editAffectedCount + ' data defect akan ikut diganti namanya. Lanjutkan?')) { $event.preventDefault(); }">
                 @csrf
                 @method('PUT')
                 <div>
