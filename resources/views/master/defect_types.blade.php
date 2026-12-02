@@ -17,6 +17,12 @@
     editOriginalName: '', 
     editType: 'Final Assy',
     editAffectedCount: 0,
+    editSubModal: false,
+    editSubId: null,
+    editSubName: '',
+    editSubOriginalName: '',
+    editSubParentName: '',
+    editSubAffectedCount: 0,
     expanded: {} 
 }">
 
@@ -198,7 +204,7 @@
                                                                 <tr class="border-b border-gray-100 text-gray-400 font-semibold">
                                                                     <th class="py-2 px-3 w-10">#</th>
                                                                     <th class="py-2 px-3">Nama Sub-Defect</th>
-                                                                    <th class="py-2 px-3 text-center w-24">Aksi</th>
+                                                                    <th class="py-2 px-3 text-center w-28">Aksi</th>
                                                                 </tr>
                                                             </thead>
                                                             <tbody class="divide-y divide-gray-50">
@@ -207,13 +213,20 @@
                                                                         <td class="py-2 px-3 text-gray-400 font-medium">{{ $subIndex + 1 }}</td>
                                                                         <td class="py-2 px-3 font-semibold text-gray-800">{{ $sub->name }}</td>
                                                                         <td class="py-2 px-3 text-center">
-                                                                            <form action="{{ route('admin.master.defect_types.sub.destroy', $sub->id) }}" method="POST" onsubmit="return confirm('Hapus sub-defect ini?');" class="inline-block">
-                                                                                @csrf
-                                                                                @method('DELETE')
-                                                                                <button type="submit" class="text-red-600 hover:text-red-800 font-bold hover:underline text-xs">
-                                                                                    Hapus
+                                                                            <div class="inline-flex items-center space-x-2">
+                                                                                <button type="button"
+                                                                                    @click="editSubModal = true; editSubId = {{ $sub->id }}; editSubName = @js($sub->name); editSubOriginalName = @js($sub->name); editSubParentName = @js($dt->name); editSubAffectedCount = {{ (int) ($subAffectedCounts[$sub->id] ?? 0) }}"
+                                                                                    class="text-[#8b0000] hover:text-red-900 font-bold hover:underline text-xs">
+                                                                                    Edit
                                                                                 </button>
-                                                                            </form>
+                                                                                <form action="{{ route('admin.master.defect_types.sub.destroy', $sub->id) }}" method="POST" onsubmit="return confirm('Hapus sub-defect ini?');" class="inline-block">
+                                                                                    @csrf
+                                                                                    @method('DELETE')
+                                                                                    <button type="submit" class="text-red-600 hover:text-red-800 font-bold hover:underline text-xs">
+                                                                                        Hapus
+                                                                                    </button>
+                                                                                </form>
+                                                                            </div>
                                                                         </td>
                                                                     </tr>
                                                                 @endforeach
@@ -285,6 +298,40 @@
 
                 <div class="flex justify-end space-x-2 pt-2">
                     <button type="button" @click="editModal = false" class="px-4 py-2 text-xs font-semibold text-gray-600 hover:bg-gray-100 rounded-lg transition-colors">Batal</button>
+                    <button type="submit" class="px-4 py-2 text-xs font-bold text-white bg-[#8b0000] hover:bg-red-900 rounded-lg transition-colors">Simpan Perubahan</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal Edit Sub-Defect -->
+    <div x-show="editSubModal" x-cloak class="fixed inset-0 z-50 overflow-y-auto bg-black/50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-gray-100" @click.away="editSubModal = false">
+            <div class="flex justify-between items-center pb-3 border-b border-gray-100 mb-4">
+                <div>
+                    <h3 class="text-base font-bold text-gray-900">Edit Sub-Defect</h3>
+                    <p class="text-xs text-gray-500 mt-0.5">Jenis Defect: <span class="font-semibold text-[#8b0000]" x-text="editSubParentName"></span></p>
+                </div>
+                <button type="button" @click="editSubModal = false" class="text-gray-400 hover:text-gray-600">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+
+            <form :action="'{{ url('/master/defect-types/sub') }}/' + editSubId" method="POST" class="space-y-4"
+                  @submit="if (editSubName !== editSubOriginalName && !confirm(editSubAffectedCount + ' data defect akan ikut diganti namanya. Lanjutkan?')) { $event.preventDefault(); }">
+                @csrf
+                @method('PUT')
+                <div>
+                    <label class="block text-xs font-bold text-gray-600 uppercase tracking-wider mb-2">Nama Sub-Defect <span class="text-red-500">*</span></label>
+                    <input type="text" name="name" x-model="editSubName" required
+                        class="w-full border border-gray-200 rounded-lg p-3 text-sm focus:outline-none focus:ring-1 focus:ring-[#8b0000] focus:border-[#8b0000] uppercase">
+                    <p class="text-[11px] text-gray-400 mt-1.5" x-show="editSubAffectedCount > 0">
+                        <span x-text="editSubAffectedCount"></span> data defect terkait akan ikut diperbarui jika nama diubah.
+                    </p>
+                </div>
+
+                <div class="flex justify-end space-x-2 pt-2">
+                    <button type="button" @click="editSubModal = false" class="px-4 py-2 text-xs font-semibold text-gray-600 hover:bg-gray-100 rounded-lg transition-colors">Batal</button>
                     <button type="submit" class="px-4 py-2 text-xs font-bold text-white bg-[#8b0000] hover:bg-red-900 rounded-lg transition-colors">Simpan Perubahan</button>
                 </div>
             </form>

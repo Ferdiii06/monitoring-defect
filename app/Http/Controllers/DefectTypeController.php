@@ -24,11 +24,42 @@ class DefectTypeController extends Controller
         $defectTypes = $query->orderBy('type')->orderBy('name')->get();
 
         $affectedCounts = [];
-        foreach ($defectTypes as $dt) {
-            $affectedCounts[$dt->id] = $this->affectedDefectTypeQuery($dt->type, $dt->name)->count();
+        $subAffectedCounts = [];
+
+        $defectNames = $defectTypes->pluck('name')->unique()->values()->all();
+        $groupedSubCounts = collect();
+
+        if (!empty($defectNames)) {
+            $subQuery = Defect::select('jenis_assy', 'jenis_defect', 'jenis_sub_defect', DB::raw('COUNT(*) as total'))
+                ->where(function ($q) {
+                    $q->whereNull('rework_group_id')
+                      ->orWhere('jenis_defect', '!=', 'Lain-lain');
+                })
+                ->whereIn('jenis_defect', $defectNames)
+                ->whereNotNull('jenis_sub_defect');
+
+            if ($filterType) {
+                $subQuery->where('jenis_assy', $filterType);
+            }
+
+            $groupedSubCounts = $subQuery
+                ->groupBy('jenis_assy', 'jenis_defect', 'jenis_sub_defect')
+                ->get()
+                ->mapWithKeys(function ($row) {
+                    $key = $row->jenis_assy . "\0" . $row->jenis_defect . "\0" . $row->jenis_sub_defect;
+                    return [$key => (int) $row->total];
+                });
         }
 
-        return view('master.defect_types', compact('defectTypes', 'filterType', 'affectedCounts'));
+        foreach ($defectTypes as $dt) {
+            $affectedCounts[$dt->id] = $this->affectedDefectTypeQuery($dt->type, $dt->name)->count();
+            foreach ($dt->subDefectTypes as $sub) {
+                $key = $dt->type . "\0" . $dt->name . "\0" . $sub->name;
+                $subAffectedCounts[$sub->id] = $groupedSubCounts[$key] ?? 0;
+            }
+        }
+
+        return view('master.defect_types', compact('defectTypes', 'filterType', 'affectedCounts', 'subAffectedCounts'));
     }
 
     protected function affectedDefectTypeQuery(string $assyType, string $oldDefectName)
@@ -107,34 +138,63 @@ class DefectTypeController extends Controller
         return redirect()->route('admin.master.defect_types.index', ['type' => $type])->with('success', 'Defect Type berhasil dihapus!');
     }
 
-    public function storeSub(Request $request, $defectTypeId)
+    protected function validateSubDefectPayload(Request $request, ?DefectType $defectType, int $defectTypeId, ?int $ignoreSubId = null): array
     {
-        $defectType = DefectType::findOrFail($defectTypeId);
-
         $validated = $request->validate([
             'name' => 'required|string|max:255',
         ]);
 
-        $derivedCode = SubDefectHelper::deriveCode($validated['name']);
+        $name = mb_strtoupper(trim($validated['name']), 'UTF-8');
+        if ($name === '') {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'name' => 'Nama sub defect wajib diisi.',
+            ]);
+        }
 
-        if ($defectType->type === 'Final Assy' && $derivedCode !== null) {
-            $duplicateExists = SubDefectType::whereHas('defectType', function ($query) {
+        $nameDuplicateQuery = SubDefectType::where('defect_type_id', $defectTypeId)
+            ->whereRaw('LOWER(TRIM(name)) = ?', [mb_strtolower($name, 'UTF-8')]);
+
+        if ($ignoreSubId !== null) {
+            $nameDuplicateQuery->where('id', '!=', $ignoreSubId);
+        }
+
+        if ($nameDuplicateQuery->exists()) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'name' => "Nama sub defect '{$name}' sudah ada pada jenis defect ini.",
+            ]);
+        }
+
+        $derivedCode = SubDefectHelper::deriveCode($name);
+
+        if ($defectType && $defectType->type === 'Final Assy' && $derivedCode !== null) {
+            $codeDuplicateQuery = SubDefectType::whereHas('defectType', function ($query) {
                     $query->where('type', 'Final Assy');
                 })
-                ->where('code', $derivedCode)
-                ->exists();
+                ->where('code', $derivedCode);
 
-            if ($duplicateExists) {
+            if ($ignoreSubId !== null) {
+                $codeDuplicateQuery->where('id', '!=', $ignoreSubId);
+            }
+
+            if ($codeDuplicateQuery->exists()) {
                 throw \Illuminate\Validation\ValidationException::withMessages([
                     'name' => "Kode sub defect '{$derivedCode}' sudah digunakan oleh sub defect Final Assy lain.",
                 ]);
             }
         }
 
-        $defectType->subDefectTypes()->create([
-            'name' => $validated['name'],
+        return [
+            'name' => $name,
             'code' => $derivedCode,
-        ]);
+        ];
+    }
+
+    public function storeSub(Request $request, $defectTypeId)
+    {
+        $defectType = DefectType::findOrFail($defectTypeId);
+        $payload = $this->validateSubDefectPayload($request, $defectType, (int) $defectType->id);
+
+        $defectType->subDefectTypes()->create($payload);
 
         return redirect()->route('admin.master.defect_types.index', ['type' => $defectType->type])->with('success', 'Sub-Defect Type berhasil ditambahkan!');
     }
@@ -144,29 +204,11 @@ class DefectTypeController extends Controller
         $sub = SubDefectType::with('defectType')->findOrFail($id);
         $defectType = $sub->defectType;
 
-        $validated = $request->validate([
-            'name' => 'required|string|max:255',
-        ]);
-
-        $derivedCode = SubDefectHelper::deriveCode($validated['name']);
-
-        if ($defectType && $defectType->type === 'Final Assy' && $derivedCode !== null) {
-            $duplicateExists = SubDefectType::whereHas('defectType', function ($query) {
-                    $query->where('type', 'Final Assy');
-                })
-                ->where('code', $derivedCode)
-                ->where('id', '!=', $sub->id)
-                ->exists();
-
-            if ($duplicateExists) {
-                throw \Illuminate\Validation\ValidationException::withMessages([
-                    'name' => "Kode sub defect '{$derivedCode}' sudah digunakan oleh sub defect Final Assy lain.",
-                ]);
-            }
-        }
+        $payload = $this->validateSubDefectPayload($request, $defectType, (int) $sub->defect_type_id, (int) $sub->id);
 
         $oldName = (string) $sub->name;
-        $newName = (string) $validated['name'];
+        $newName = $payload['name'];
+        $derivedCode = $payload['code'];
 
         DB::transaction(function () use ($sub, $defectType, $oldName, $newName, $derivedCode, $request) {
             $sub->update([

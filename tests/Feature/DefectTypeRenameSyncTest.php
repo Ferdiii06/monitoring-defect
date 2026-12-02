@@ -196,4 +196,131 @@ class DefectTypeRenameSyncTest extends TestCase
         $this->assertSame('SEAL RUBER', $paretoPre[0]['name']);
         $this->assertSame(10, $paretoPre[0]['total']);
     }
+
+    public function test_update_sub_defect_succeeds_including_keeping_same_name_with_different_case(): void
+    {
+        $dt = DefectType::create(['name' => 'TERMINAL', 'type' => 'Pre Assy']);
+        $sub = SubDefectType::create(['defect_type_id' => $dt->id, 'name' => 'C.1 - TERPOTONG']);
+
+        $this->withSession($this->adminSession())
+            ->put(route('admin.master.defect_types.sub.update', $sub->id), [
+                'name' => 'c.1 - terpotong',
+            ])
+            ->assertRedirect(route('admin.master.defect_types.index', ['type' => 'Pre Assy']))
+            ->assertSessionHas('success');
+
+        $this->assertSame('C.1 - TERPOTONG', $sub->fresh()->name);
+    }
+
+    public function test_update_sub_defect_validation_fails_when_name_is_empty_or_whitespace(): void
+    {
+        $dt = DefectType::create(['name' => 'TERMINAL', 'type' => 'Pre Assy']);
+        $sub = SubDefectType::create(['defect_type_id' => $dt->id, 'name' => 'C.1 - TERPOTONG']);
+
+        $this->withSession($this->adminSession())
+            ->put(route('admin.master.defect_types.sub.update', $sub->id), [
+                'name' => '',
+            ])
+            ->assertSessionHasErrors('name');
+
+        $this->withSession($this->adminSession())
+            ->put(route('admin.master.defect_types.sub.update', $sub->id), [
+                'name' => '   ',
+            ])
+            ->assertSessionHasErrors('name');
+
+        $this->assertSame('C.1 - TERPOTONG', $sub->fresh()->name);
+    }
+
+    public function test_store_and_update_sub_defect_reject_case_insensitive_duplicate_within_same_defect_type(): void
+    {
+        $dt1 = DefectType::create(['name' => 'TERMINAL', 'type' => 'Pre Assy']);
+        $dt2 = DefectType::create(['name' => 'SEAL', 'type' => 'Pre Assy']);
+
+        $sub1 = SubDefectType::create(['defect_type_id' => $dt1->id, 'name' => 'BENT']);
+        $sub2 = SubDefectType::create(['defect_type_id' => $dt1->id, 'name' => 'CUT']);
+
+        // Store duplicate (case-insensitive & trimmed) in same defect_type_id -> fail
+        $this->withSession($this->adminSession())
+            ->post(route('admin.master.defect_types.sub.store', $dt1->id), [
+                'name' => '  bent  ',
+            ])
+            ->assertSessionHasErrors('name');
+
+        // Store same name in different defect_type_id -> allowed
+        $this->withSession($this->adminSession())
+            ->post(route('admin.master.defect_types.sub.store', $dt2->id), [
+                'name' => 'BENT',
+            ])
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
+
+        // Update sub2 to collide with sub1 (case-insensitive) -> fail
+        $this->withSession($this->adminSession())
+            ->put(route('admin.master.defect_types.sub.update', $sub2->id), [
+                'name' => 'bent',
+            ])
+            ->assertSessionHasErrors('name');
+
+        $this->assertSame('CUT', $sub2->fresh()->name);
+    }
+
+    public function test_non_admin_cannot_update_sub_defect(): void
+    {
+        $dt = DefectType::create(['name' => 'TERMINAL', 'type' => 'Pre Assy']);
+        $sub = SubDefectType::create(['defect_type_id' => $dt->id, 'name' => 'C.1 - TERPOTONG']);
+
+        $this->withSession([
+            'logged_in' => true,
+            'user_role' => 'User',
+            'user_name' => 'OP1',
+        ])->put(route('admin.master.defect_types.sub.update', $sub->id), [
+            'name' => 'DIUBAH',
+        ])->assertRedirect(route('operator.home'));
+
+        $this->assertSame('C.1 - TERPOTONG', $sub->fresh()->name);
+    }
+
+    public function test_store_sub_defect_normalizes_name_to_uppercase_and_index_computes_sub_affected_counts(): void
+    {
+        $dt = DefectType::create(['name' => 'TERMINAL', 'type' => 'Pre Assy']);
+
+        $this->withSession($this->adminSession())
+            ->post(route('admin.master.defect_types.sub.store', $dt->id), [
+                'name' => '  c.2 - terkelupas  ',
+            ])
+            ->assertRedirect(route('admin.master.defect_types.index', ['type' => 'Pre Assy']))
+            ->assertSessionHasNoErrors();
+
+        $sub = SubDefectType::where('defect_type_id', $dt->id)->firstOrFail();
+        $this->assertSame('C.2 - TERKELUPAS', $sub->name);
+
+        Defect::create([
+            'waktu'            => now(),
+            'user_name'        => 'OP1',
+            'shift'            => '1A',
+            'jenis_assy'       => 'Pre Assy',
+            'jenis_defect'     => 'TERMINAL',
+            'jenis_sub_defect' => 'C.2 - TERKELUPAS',
+            'quantity'         => 1,
+        ]);
+
+        // Different jenis_assy should not be counted
+        Defect::create([
+            'waktu'            => now(),
+            'user_name'        => 'OP2',
+            'shift'            => '1A',
+            'jenis_assy'       => 'Final Assy',
+            'jenis_defect'     => 'TERMINAL',
+            'jenis_sub_defect' => 'C.2 - TERKELUPAS',
+            'quantity'         => 1,
+        ]);
+
+        $res = $this->withSession($this->adminSession())
+            ->get(route('admin.master.defect_types.index', ['type' => 'Pre Assy']))
+            ->assertOk();
+
+        $subAffectedCounts = $res->viewData('subAffectedCounts');
+        $this->assertSame(1, $subAffectedCounts[$sub->id] ?? null);
+    }
 }
