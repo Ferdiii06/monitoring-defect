@@ -13,6 +13,7 @@ class AdminReturnUrl
         '/pre-assy',
         '/recent-defects',
         '/admin/rework-history',
+        '/home',
     ];
 
     /**

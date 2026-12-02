@@ -57,7 +57,7 @@
                 @php
                     $effectiveReturnUrl = \App\Support\AdminReturnUrl::sanitize(old('return_url', $returnUrl ?? null));
                 @endphp
-                @if(isset($backRoute) && filled($effectiveReturnUrl))
+                @if(filled($effectiveReturnUrl))
                     <input type="hidden" name="return_url" value="{{ $effectiveReturnUrl }}">
                 @endif
             @endif
@@ -837,7 +837,7 @@
                         window.scrollTo({ top: 0, behavior: 'smooth' });
                     }
                 } else {
-                    window.location.href = '{{ \App\Support\AdminReturnUrl::sanitize(old('return_url')) ?? ($backRoute ?? route('operator.home')) }}';
+                    window.location.href = '{{ \App\Support\AdminReturnUrl::sanitize(old('return_url', $returnUrl ?? null)) ?? ($backRoute ?? route('operator.home')) }}';
                 }
             },
 

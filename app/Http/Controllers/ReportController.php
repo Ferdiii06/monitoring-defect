@@ -1080,8 +1080,8 @@ class ReportController extends Controller
         $myDefects = Defect::with(['finalInspectType', 'carline', 'inspectProcessType'])
             ->where('user_name', session('user_name'))
             ->orderBy('waktu', 'desc')
-            ->take(10)
-            ->get();
+            ->paginate(10)
+            ->withQueryString();
 
         return view('operator_home', compact('myDefects'));
     }
@@ -1114,9 +1114,12 @@ class ReportController extends Controller
         $preAreas = Schema::hasTable('area_ditemukans') ? AreaDitemukan::preAssy()->active()->orderBy('name')->get() : collect([]);
         $reworkAreas = $finalAreas;
 
+        $returnUrl = AdminReturnUrl::sanitize($request->old('return_url', $request->input('return_url')), $request->getBasePath());
+
         return view('input_defect', [
             'type'                  => $defect->jenis_assy,
             'defect'                => $defect,
+            'returnUrl'             => $returnUrl,
             'carTypes'              => CarType::with('carlines')->orderBy('name')->get(),
             'preAssyCarlines'       => Carline::preAssy()->with(['machines' => fn($q) => $q->where('is_active', true)->orderBy('name')])->orderBy('name')->get(),
             'defectTypesFinal'      => DefectType::with('subDefectTypes')->where('type', 'Final Assy')->orderBy('id')->get(),
@@ -1333,13 +1336,18 @@ class ReportController extends Controller
             'ip_address'   => $request->ip() ?? '127.0.0.1',
         ]);
 
-        return redirect()->route('operator.home')->with('success', 'Laporan defect berhasil diperbarui!');
+        $returnUrl = AdminReturnUrl::toRedirectTarget(
+            AdminReturnUrl::sanitize($request->input('return_url'), $request->getBasePath()),
+            $request->getBasePath()
+        );
+
+        return redirect()->to($returnUrl ?? route('operator.home'))->with('success', 'Laporan defect berhasil diperbarui!');
     }
 
     /**
      * Delete an existing defect report from database.
      */
-    public function destroyInputDefect($id)
+    public function destroyInputDefect(Request $request, $id)
     {
         if (!session('logged_in')) {
             return redirect()->route('login');
@@ -1368,6 +1376,33 @@ class ReportController extends Controller
             'jenis_defect' => $defect->jenis_defect,
             'ip_address'   => request()->ip() ?? '127.0.0.1',
         ]);
+
+        $returnUrl = AdminReturnUrl::toRedirectTarget(
+            AdminReturnUrl::sanitize($request->input('return_url'), $request->getBasePath()),
+            $request->getBasePath()
+        );
+
+        if ($returnUrl !== null) {
+            $parsed = parse_url($returnUrl);
+            $queryParams = [];
+            if (!empty($parsed['query'])) {
+                parse_str($parsed['query'], $queryParams);
+            }
+
+            if (isset($queryParams['page']) && is_numeric($queryParams['page'])) {
+                $requestedPage = (int) $queryParams['page'];
+                $remainingCount = Defect::where('user_name', session('user_name'))->count();
+                $lastPage = max(1, (int) ceil($remainingCount / 10));
+
+                if ($requestedPage > $lastPage) {
+                    $queryParams['page'] = $lastPage;
+                    $path = $parsed['path'] ?? '/home';
+                    $returnUrl = $path . (!empty($queryParams) ? '?' . http_build_query($queryParams) : '');
+                }
+            }
+
+            return redirect()->to($returnUrl)->with('success', 'Laporan defect berhasil dihapus!');
+        }
 
         return redirect()->route('operator.home')->with('success', 'Laporan defect berhasil dihapus!');
     }

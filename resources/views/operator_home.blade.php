@@ -69,7 +69,6 @@
             <section class="space-y-3.5">
                 <div class="flex items-center justify-between">
                     <h2 class="text-base font-extrabold text-gray-900 tracking-tight">Riwayat Report</h2>
-                    <span class="text-[11px] font-mono text-gray-400 font-bold">10 Terakhir</span>
                 </div>
 
                 <div class="space-y-3.5">
@@ -98,8 +97,11 @@
                                 </div>
 
                                 <div class="flex items-center space-x-1.5 text-brand">
+                                    @php
+                                        $currentReturnUrl = \App\Support\AdminReturnUrl::sanitize(request()->getRequestUri(), request()->getBasePath());
+                                    @endphp
                                     <!-- Edit Link -->
-                                    <a href="{{ route('input_defect.edit', $defect->id) }}" title="Edit" class="hover:text-brand-active p-2 rounded-lg hover:bg-red-50 transition-colors min-w-[36px] min-h-[36px] flex items-center justify-center touch-manipulation">
+                                    <a href="{{ route('input_defect.edit', array_filter(['id' => $defect->id, 'return_url' => $currentReturnUrl])) }}" title="Edit" class="hover:text-brand-active p-2 rounded-lg hover:bg-red-50 transition-colors min-w-[36px] min-h-[36px] flex items-center justify-center touch-manipulation">
                                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path>
                                         </svg>
@@ -109,6 +111,9 @@
                                     <form action="{{ route('input_defect.destroy', $defect->id) }}" method="POST" onsubmit="return confirm('Yakin ingin menghapus laporan defect ini?');" class="inline">
                                         @csrf
                                         @method('DELETE')
+                                        @if($currentReturnUrl)
+                                            <input type="hidden" name="return_url" value="{{ $currentReturnUrl }}">
+                                        @endif
                                         <button type="submit" title="Hapus" class="hover:text-brand-active p-2 rounded-lg hover:bg-red-50 transition-colors min-w-[36px] min-h-[36px] flex items-center justify-center touch-manipulation">
                                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
@@ -201,6 +206,12 @@
                         </div>
                     @endforelse
                 </div>
+
+                @if ($myDefects->hasPages())
+                    <div class="pt-2 flex justify-center">
+                        {{ $myDefects->links('components.pagination-sliding') }}
+                    </div>
+                @endif
             </section>
 
         </div>
