@@ -227,7 +227,7 @@
                                         {{ $record->jenis_defect }}
                                     </td>
                                     <td class="py-4 text-xs text-[#8b0000] font-bold tracking-wider uppercase font-mono px-4">
-                                        {{ $record->jenis_defect === 'Lain-lain' && $record->rework_lain_lain ? 'Lain-lain: ' . $record->rework_lain_lain : $record->jenis_sub_defect }}
+                                        {{ $record->jenis_sub_defect ?? '-' }}
                                     </td>
                                     <td class="py-4 text-sm text-gray-900 font-bold text-center px-4">
                                         {{ $record->quantity }}

@@ -464,19 +464,6 @@
                                 </label>
                             </div>
 
-                            <div id="rework_lain_lain_wrapper" class="{{ old('rework_is_lain_lain') ? '' : 'hidden' }} space-y-1.5">
-                                <label for="rework_lain_lain" class="block text-[11px] font-bold text-gray-600 uppercase tracking-wider">
-                                    Rework yang dilakukan <span class="text-brand">*</span>
-                                </label>
-                                <input type="text"
-                                       id="rework_lain_lain"
-                                       name="rework_lain_lain"
-                                       maxlength="255"
-                                       value="{{ old('rework_lain_lain') }}"
-                                       placeholder="Tuliskan rework yang dilakukan"
-                                       class="w-full min-h-[48px] bg-white border border-border rounded-xl px-3.5 py-2.5 text-base font-semibold text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-brand/20 focus:border-brand transition-all touch-manipulation">
-                            </div>
-
                             <div id="defect_search_wrapper" class="relative {{ old('rework_is_lain_lain') ? 'opacity-50 pointer-events-none' : '' }}">
                                 <input type="text"
                                        id="defect_search"
@@ -550,10 +537,10 @@
                                             {{ filled($first->kanban_assy) ? $first->kanban_assy : '-' }}
                                         </span>
                                         <span class="text-xs font-bold font-mono text-gray-500 block truncate">
-                                            NP: {{ filled($first->nameplate_lama) ? $first->nameplate_lama : '-' }}
+                                            NP: {{ \App\Support\KanbanCodeParser::formatNameplateDisplay($first->nameplate_lama) }}
                                         </span>
                                         <span class="text-xs font-bold font-mono {{ filled($first->nameplate_baru) ? 'text-emerald-700' : 'text-gray-400' }} block truncate">
-                                            NP Baru: {{ filled($first->nameplate_baru) ? $first->nameplate_baru : '-' }}
+                                            NP Baru: {{ \App\Support\KanbanCodeParser::formatNameplateDisplay($first->nameplate_baru) }}
                                         </span>
                                         @php
                                             $carlineDisplay = filled($first->jenis_mobil) ? $first->jenis_mobil : ($first->carline?->carType?->name ?: $first->carline?->name);
@@ -691,7 +678,6 @@
                                                     <span class="bg-amber-100 text-amber-800 border border-amber-200 font-black px-1.5 py-0.5 rounded text-[10px] mr-2 shrink-0">
                                                         Lain-lain
                                                     </span>
-                                                    <span class="leading-tight">Lain-lain: {{ $item->rework_lain_lain ?: '-' }}</span>
                                                 </div>
                                             @else
                                                 @php
@@ -1212,13 +1198,10 @@
         });
 
         const lainLainToggle = document.getElementById('rework_is_lain_lain');
-        const lainLainWrapper = document.getElementById('rework_lain_lain_wrapper');
-        const lainLainInput = document.getElementById('rework_lain_lain');
         const defectSearchWrapper = document.getElementById('defect_search_wrapper');
 
         function syncLainLainState() {
             const isLain = lainLainToggle && lainLainToggle.checked;
-            if (lainLainWrapper) lainLainWrapper.classList.toggle('hidden', !isLain);
             if (defectSearchWrapper) {
                 defectSearchWrapper.classList.toggle('opacity-50', isLain);
                 defectSearchWrapper.classList.toggle('pointer-events-none', isLain);
@@ -1241,11 +1224,6 @@
         reworkForm.addEventListener('submit', function(e) {
             const isLain = lainLainToggle && lainLainToggle.checked;
             if (isLain) {
-                if (!lainLainInput || !lainLainInput.value.trim()) {
-                    e.preventDefault();
-                    alert('Rework yang dilakukan wajib diisi.');
-                    if (lainLainInput) lainLainInput.focus();
-                }
                 return;
             }
             if (selectedDefects.length === 0) {

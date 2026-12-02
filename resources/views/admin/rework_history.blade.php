@@ -291,13 +291,13 @@
 
                             <!-- 7. NP Lama -->
                             <td class="py-4 text-xs font-bold font-mono text-gray-700 px-3 align-top whitespace-nowrap">
-                                {{ filled($first?->nameplate_lama) ? $first->nameplate_lama : '-' }}
+                                {{ \App\Support\KanbanCodeParser::formatNameplateDisplay($first?->nameplate_lama) }}
                             </td>
 
                             <!-- 8. NP Baru -->
                             <td class="py-4 text-xs font-bold font-mono px-3 align-top whitespace-nowrap">
                                 @if(filled($first?->nameplate_baru))
-                                    <span class="text-emerald-700">{{ $first->nameplate_baru }}</span>
+                                    <span class="text-emerald-700">{{ \App\Support\KanbanCodeParser::formatNameplateDisplay($first->nameplate_baru) }}</span>
                                 @else
                                     <span class="text-gray-400">-</span>
                                 @endif
@@ -334,7 +334,6 @@
                                                 <span class="bg-amber-100 text-amber-800 border border-amber-200 font-black px-1.5 py-0.5 rounded text-[10px] mr-2 shrink-0">
                                                     Lain-lain
                                                 </span>
-                                                <span class="leading-tight text-gray-800">Lain-lain: {{ $item->rework_lain_lain ?: '-' }}</span>
                                             </div>
                                         @else
                                             @php
@@ -459,7 +458,7 @@
                                                 <div>
                                                     <span class="block text-[10px] font-bold uppercase text-gray-400">NP Lama / NP Baru</span>
                                                     <div class="mt-1 font-mono font-bold text-gray-800">
-                                                        {{ filled($first?->nameplate_lama) ? $first->nameplate_lama : '-' }} / {{ filled($first?->nameplate_baru) ? $first->nameplate_baru : '-' }}
+                                                        {{ \App\Support\KanbanCodeParser::formatNameplateDisplay($first?->nameplate_lama) }} / {{ \App\Support\KanbanCodeParser::formatNameplateDisplay($first?->nameplate_baru) }}
                                                     </div>
                                                 </div>
 
@@ -518,7 +517,6 @@
                                                                 <span class="bg-amber-100 text-amber-800 border border-amber-200 font-black px-1.5 py-0.5 rounded text-[10px] mr-2 shrink-0">
                                                                     Lain-lain
                                                                 </span>
-                                                                <span class="leading-tight text-gray-800">Lain-lain: {{ $item->rework_lain_lain ?: '-' }}</span>
                                                             </div>
                                                         @else
                                                             @php

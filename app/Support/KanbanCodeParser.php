@@ -470,6 +470,29 @@ class KanbanCodeParser
     }
 
     /**
+     * Format nilai nameplate untuk tampilan baca-saja (4 digit serial).
+     * Nilai lengkap tetap disimpan di DB dan tidak diubah.
+     */
+    public static function formatNameplateDisplay(?string $raw): string
+    {
+        $trimmed = trim((string) $raw);
+        if ($trimmed === '' || $trimmed === '-') {
+            return '-';
+        }
+
+        $parsed = self::parseNameplate($trimmed);
+        if ($parsed !== null) {
+            return $parsed['serial'];
+        }
+
+        if (mb_strlen($trimmed, 'UTF-8') > 4 && preg_match('/(\d{4})$/', $trimmed, $matches)) {
+            return $matches[1];
+        }
+
+        return $trimmed;
+    }
+
+    /**
      * Deteksi dan parse kode: coba kanban lebih dulu, lalu nameplate.
      * Mengembalikan array hasil parsing ditambah key 'type' => 'kanban'|'nameplate'.
      * Jika tidak cocok keduanya, mengembalikan null.

@@ -53,29 +53,50 @@ class ReworkLainLainTest extends TestCase
         ]);
     }
 
-    public function test_store_in_with_lain_lain_saves_correctly_and_rejects_empty_text(): void
+    public function test_in_and_edit_forms_do_not_contain_rework_lain_lain_input(): void
     {
         $this->seedAreaAndNormalDefect();
 
-        // Empty text rejected
         $this->withSession($this->reworkSession())
-            ->post(route('rework.store_in'), [
-                'kanban_assy'         => 'TEST-ASSY-001',
-                'nameplate'           => 'NP-001',
-                'area_ditemukan'      => 'CK',
-                'rework_is_lain_lain' => '1',
-                'rework_lain_lain'    => '   ',
-            ])
-            ->assertSessionHasErrors('rework_lain_lain');
+            ->get(route('rework.index'))
+            ->assertOk()
+            ->assertSee('rework_is_lain_lain')
+            ->assertDontSee('name="rework_lain_lain"', false);
 
-        // Valid Lain-lain saved
+        $groupId = (string) Str::uuid();
+        Defect::create([
+            'rework_group_id' => $groupId,
+            'waktu'           => now(),
+            'waktu_in'        => now(),
+            'status_rework'   => 'OPEN',
+            'kanban_assy'     => 'TEST-ASSY-EDIT',
+            'nameplate_lama'  => 'NP-EDIT',
+            'area_ditemukan'  => 'CK',
+            'user_name'       => 'RW_USER',
+            'shift'           => '1A',
+            'jenis_assy'      => 'Final Assy',
+            'jenis_defect'    => 'Lain-lain',
+            'quantity'        => 1,
+        ]);
+
+        $this->withSession($this->reworkSession())
+            ->get(route('rework.edit', $groupId))
+            ->assertOk()
+            ->assertSee('rework_is_lain_lain')
+            ->assertDontSee('name="rework_lain_lain"', false);
+    }
+
+    public function test_store_in_with_lain_lain_succeeds_without_rework_lain_lain_and_ignores_legacy_field(): void
+    {
+        $this->seedAreaAndNormalDefect();
+
+        // Simpan Lain-lain tanpa rework_lain_lain dan tanpa posisi_detail_rework (opsional)
         $this->withSession($this->reworkSession())
             ->post(route('rework.store_in'), [
                 'kanban_assy'         => 'TEST-ASSY-001',
                 'nameplate'           => 'NP-001',
                 'area_ditemukan'      => 'CK',
                 'rework_is_lain_lain' => '1',
-                'rework_lain_lain'    => '  Perbaikan kabel terkelupas  ',
             ])
             ->assertRedirect(route('rework.index'));
 
@@ -85,10 +106,65 @@ class ReworkLainLainTest extends TestCase
         $this->assertNull($defect->jenis_sub_defect);
         $this->assertNull($defect->defect_type_id);
         $this->assertNull($defect->sub_defect_type_id);
-        $this->assertSame('Perbaikan kabel terkelupas', $defect->rework_lain_lain);
+        $this->assertNull($defect->rework_lain_lain);
+
+        // Request lama yang masih mengirim rework_lain_lain tidak error dan tidak tersimpan
+        $this->withSession($this->reworkSession())
+            ->post(route('rework.store_in'), [
+                'kanban_assy'         => 'TEST-ASSY-001B',
+                'nameplate'           => 'NP-001B',
+                'area_ditemukan'      => 'CK',
+                'rework_is_lain_lain' => '1',
+                'rework_lain_lain'    => 'Isi lama yang diabaikan',
+            ])
+            ->assertRedirect(route('rework.index'));
+
+        $defectB = Defect::where('kanban_assy', 'TEST-ASSY-001B')->first();
+        $this->assertNotNull($defectB);
+        $this->assertSame('Lain-lain', $defectB->jenis_defect);
+        $this->assertNull($defectB->rework_lain_lain);
 
         // Not added to defect_types
         $this->assertDatabaseMissing('defect_types', ['name' => 'Lain-lain']);
+    }
+
+    public function test_legacy_rework_lain_lain_value_is_preserved_when_editing(): void
+    {
+        $this->seedAreaAndNormalDefect();
+        $groupId = (string) Str::uuid();
+
+        $defect = Defect::create([
+            'rework_group_id'  => $groupId,
+            'waktu'            => now(),
+            'waktu_in'         => now(),
+            'status_rework'    => 'OPEN',
+            'kanban_assy'      => 'TEST-LEGACY-001',
+            'nameplate_lama'   => 'NP-LEGACY-001',
+            'area_ditemukan'   => 'CK',
+            'user_name'        => 'RW_USER',
+            'shift'            => '1A',
+            'jenis_assy'       => 'Final Assy',
+            'jenis_defect'     => 'Lain-lain',
+            'jenis_sub_defect' => null,
+            'rework_lain_lain' => 'Catatan lama tetap aman',
+            'quantity'         => 1,
+        ]);
+
+        // Edit dengan Lain-lain dicentang + request lama mengirim rework_lain_lain baru
+        $this->withSession($this->reworkSession())
+            ->put(route('rework.update', $groupId), [
+                'kanban_assy'          => 'TEST-LEGACY-001',
+                'nameplate'            => 'NP-LEGACY-001',
+                'area_ditemukan'       => 'CK',
+                'rework_is_lain_lain'  => '1',
+                'rework_lain_lain'     => 'Mencoba menimpa',
+                'posisi_detail_rework' => 'Detail baru di posisi',
+            ])
+            ->assertRedirect(route('rework.index'));
+
+        $defect->refresh();
+        $this->assertSame('Catatan lama tetap aman', $defect->rework_lain_lain);
+        $this->assertSame('Detail baru di posisi', $defect->posisi_detail_rework);
     }
 
     public function test_lain_lain_appears_in_rework_history_admin_recent_and_export_and_excluded_from_final_assy_report(): void
@@ -101,7 +177,6 @@ class ReworkLainLainTest extends TestCase
                 'nameplate'           => 'NP-002',
                 'area_ditemukan'      => 'CK',
                 'rework_is_lain_lain' => '1',
-                'rework_lain_lain'    => 'Ganti selongsong',
             ])
             ->assertRedirect(route('rework.index'));
 
@@ -109,13 +184,35 @@ class ReworkLainLainTest extends TestCase
         $this->withSession($this->reworkSession())
             ->get(route('rework.index'))
             ->assertOk()
-            ->assertSee('Lain-lain: Ganti selongsong');
+            ->assertSee('Lain-lain');
 
         // Admin rework history
         $this->withSession($this->adminSession())
             ->get(route('admin.rework_history.index'))
             ->assertOk()
-            ->assertSee('Lain-lain: Ganti selongsong');
+            ->assertSee('Lain-lain');
+
+        // Excluded from Final Assy report scope (sebelum membuat row operator)
+        $this->assertSame(0, Defect::finalAssyReport()->count());
+
+        // Admin recent defects tidak menampilkan rework_lain_lain meskipun ada data lama
+        Defect::create([
+            'waktu'            => now(),
+            'user_name'        => 'OP_USER',
+            'shift'            => '1A',
+            'jenis_assy'       => 'Final Assy',
+            'jenis_defect'     => 'Lain-lain',
+            'jenis_sub_defect' => null,
+            'rework_lain_lain' => 'Text lama tidak tampil',
+            'quantity'         => 1,
+            'area_ditemukan'   => 'CK',
+        ]);
+
+        $this->withSession($this->adminSession())
+            ->get(route('recent_defects.index'))
+            ->assertOk()
+            ->assertSee('Lain-lain')
+            ->assertDontSee('Lain-lain: Text lama tidak tampil');
 
         // Export rework
         $raw = Excel::raw(new ReworkHistoryExport(new Request()), \Maatwebsite\Excel\Excel::XLSX);
@@ -126,13 +223,9 @@ class ReworkLainLainTest extends TestCase
 
         $rowValues = $sheet->rangeToArray('A2:AF2')[0];
         $this->assertContains('Lain-lain', $rowValues);
-        $this->assertContains('Lain-lain: Ganti selongsong', $rowValues);
-
-        // Excluded from Final Assy report scope
-        $this->assertSame(0, Defect::finalAssyReport()->count());
     }
 
-    public function test_normal_defect_still_works_and_clears_rework_lain_lain(): void
+    public function test_normal_defect_still_works_and_keeps_rework_lain_lain_null(): void
     {
         $sub = $this->seedAreaAndNormalDefect();
 

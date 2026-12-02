@@ -1468,4 +1468,63 @@ class AdminReworkHistoryTest extends TestCase
             $resOk->assertDontSee($expectedLabel);
         }
     }
+
+    public function test_nameplate_displays_4_digits_in_history_while_edit_keeps_full_value_and_search_matches_both(): void
+    {
+        $area = AreaDitemukan::firstOrCreate(
+            ['name' => 'CK', 'kategori' => AreaDitemukan::KATEGORI_FINAL_ASSY],
+            ['tipe' => AreaDitemukan::TIPE_INTERNAL_DEFECT, 'is_active' => true]
+        );
+
+        $defectType = DefectType::firstOrCreate(['name' => 'TERMINAL DEFECT', 'type' => 'Final Assy']);
+        $subDefect = SubDefectType::firstOrCreate([
+            'defect_type_id' => $defectType->id,
+            'name'           => '1.A - TERMINAL BENGKOK',
+        ]);
+
+        $groupId = (string) Str::uuid();
+        $fullNpLama = '82111VU020  A2607060008';
+        $fullNpBaru = '82111VU020  A2607060099';
+
+        Defect::create([
+            'rework_group_id'    => $groupId,
+            'waktu'              => now(),
+            'waktu_in'           => now(),
+            'status_rework'      => 'CLOSE',
+            'kanban_assy'        => 'KB-NP-4DIGIT',
+            'nameplate_lama'     => $fullNpLama,
+            'nameplate_baru'     => $fullNpBaru,
+            'user_name'          => 'rework_np_user',
+            'shift'              => '1A',
+            'jenis_assy'         => 'Final Assy',
+            'defect_type_id'     => $defectType->id,
+            'sub_defect_type_id' => $subDefect->id,
+            'jenis_defect'       => $defectType->name,
+            'jenis_sub_defect'   => $subDefect->name,
+            'area_ditemukan'     => $area->name,
+            'quantity'           => 1,
+        ]);
+
+        // 1. Halaman riwayat admin menampilkan 4 digit dan tidak menampilkan string penuh
+        $resHistory = $this->actingAsAdmin()->get(route('admin.rework_history.index', ['search' => 'KB-NP-4DIGIT']));
+        $resHistory->assertOk();
+        $resHistory->assertSee('0008');
+        $resHistory->assertSee('0099');
+        $resHistory->assertDontSee($fullNpLama);
+        $resHistory->assertDontSee($fullNpBaru);
+
+        // 2. Pencarian dengan 4 digit maupun kode lengkap tetap cocok
+        $this->actingAsAdmin()->get(route('admin.rework_history.index', ['search' => '0008']))
+            ->assertOk()
+            ->assertSee('KB-NP-4DIGIT');
+        $this->actingAsAdmin()->get(route('admin.rework_history.index', ['search' => $fullNpLama]))
+            ->assertOk()
+            ->assertSee('KB-NP-4DIGIT');
+
+        // 3. Input edit rework tetap berisi nilai penuh
+        $resEdit = $this->actingAsAdmin()->get(route('rework.edit', $groupId));
+        $resEdit->assertOk();
+        $resEdit->assertSee('value="' . $fullNpLama . '"', false);
+        $resEdit->assertSee('value="' . $fullNpBaru . '"', false);
+    }
 }

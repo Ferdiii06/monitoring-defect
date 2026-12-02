@@ -280,4 +280,33 @@ class KanbanCodeParserTest extends TestCase
         $this->assertNull(KanbanCodeParser::normalizeAssyNumber('   '));
         $this->assertNull(KanbanCodeParser::normalizeAssyNumber('-'));
     }
+
+    /**
+     * Test helper tampilan nameplate 4 digit untuk berbagai kasus.
+     */
+    public function test_format_nameplate_display(): void
+    {
+        // Format scan lengkap
+        $this->assertSame('0008', KanbanCodeParser::formatNameplateDisplay('82111VU020  A2607060008'));
+        $this->assertSame('0123', KanbanCodeParser::formatNameplateDisplay('*82111VU020 A2607060123*'));
+
+        // Nilai tidak lolos parseNameplate tapi berakhiran 4 angka dan panjang > 4
+        $this->assertSame('0008', KanbanCodeParser::formatNameplateDisplay('NP-0008'));
+        $this->assertSame('0008', KanbanCodeParser::formatNameplateDisplay('A2607060008'));
+
+        // Nilai <= 4 karakter tampil apa adanya (trim)
+        $this->assertSame('0008', KanbanCodeParser::formatNameplateDisplay('0008'));
+        $this->assertSame('008', KanbanCodeParser::formatNameplateDisplay(' 008 '));
+        $this->assertSame('Tes', KanbanCodeParser::formatNameplateDisplay('Tes'));
+
+        // Kosong / null / '-'
+        $this->assertSame('-', KanbanCodeParser::formatNameplateDisplay(null));
+        $this->assertSame('-', KanbanCodeParser::formatNameplateDisplay(''));
+        $this->assertSame('-', KanbanCodeParser::formatNameplateDisplay('   '));
+        $this->assertSame('-', KanbanCodeParser::formatNameplateDisplay('-'));
+
+        // Nilai alfanumerik tanpa 4 angka di akhir
+        $this->assertSame('NP-001', KanbanCodeParser::formatNameplateDisplay(' NP-001 '));
+        $this->assertSame('Kanban', KanbanCodeParser::formatNameplateDisplay('Kanban'));
+    }
 }
