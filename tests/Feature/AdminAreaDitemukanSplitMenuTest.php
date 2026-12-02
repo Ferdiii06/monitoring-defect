@@ -205,8 +205,8 @@ class AdminAreaDitemukanSplitMenuTest extends TestCase
         // 3. Fallback di PreAssyExport
         $export = new PreAssyExport([$legacyDefect]);
         $row = $export->map($legacyDefect);
-        // Column index 7 is area / process name
-        $this->assertEquals('Solder Process', $row[7]);
+        // Column index 6 is area / process name (Jenis Assy dihapus)
+        $this->assertEquals('Solder Process', $row[6]);
 
         // 4. Form edit report lama menampilkan Solder Process terpilih
         $resEdit = $this->actingAsOperator()->get(route('input_defect.edit', $legacyDefect->id));

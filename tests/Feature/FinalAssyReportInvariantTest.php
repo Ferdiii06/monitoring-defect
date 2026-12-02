@@ -630,11 +630,9 @@ class FinalAssyReportInvariantTest extends TestCase
         // 4. Verifikasi Export Excel
         $export = new \App\Exports\FinalAssyExport(request());
         $mapped = $export->map($defect);
-        // Index 5: Kategori Defect, Index 14: Area Ditemukan, Index 15: Tipe Area Master
-        $this->assertEquals('Zero Defect', $mapped[5]);
-        $this->assertEquals('-', $mapped[14]);
-        $this->assertEquals('-', $mapped[15]);
-        $this->assertNotEquals('Belum Terklasifikasi', $mapped[5]);
+        // Index 12: Area Ditemukan, Index 13: Tipe Area Master (Jenis Assy & Kategori Defect dihapus)
+        $this->assertEquals('-', $mapped[12]);
+        $this->assertEquals('-', $mapped[13]);
     }
 
     /**
@@ -725,10 +723,8 @@ class FinalAssyReportInvariantTest extends TestCase
         // Export Excel
         $export = new \App\Exports\FinalAssyExport(request());
         $mapped = $export->map($defect);
-        $this->assertEquals('-', $mapped[5]);
-        $this->assertEquals('-', $mapped[14]);
-        $this->assertNotEquals('Area belum diisi', $mapped[5]);
-        $this->assertNotEquals('Belum Terklasifikasi', $mapped[5]);
+        $this->assertEquals('-', $mapped[12]);
+        $this->assertEquals('Internal Defect', $mapped[13]);
     }
 
     /**

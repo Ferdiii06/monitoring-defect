@@ -95,8 +95,6 @@ class FinalAssyExport implements FromQuery, WithHeadings, WithMapping, ShouldAut
             'Waktu',
             'User',
             'Shift',
-            'Jenis Assy',
-            'Kategori Defect',
             'Data Mobil',
             'Conveyor',
             'Quantity Inspect Type',
@@ -121,13 +119,10 @@ class FinalAssyExport implements FromQuery, WithHeadings, WithMapping, ShouldAut
         $isZeroDefect = ($row->jenis_defect === 'Zero Defect' || (int)$row->quantity === 0);
 
         if ($isZeroDefect) {
-            $kategoriDefect = 'Zero Defect';
             $tipeAreaCol = '-';
         } elseif (empty($row->area_ditemukan)) {
-            $kategoriDefect = '-';
             $tipeAreaCol = 'Internal Defect'; // area NULL = Internal Defect
         } else {
-            $kategoriDefect = $tipeAreaLabel;
             $tipeAreaCol = $tipeAreaLabel;
         }
 
@@ -136,8 +131,6 @@ class FinalAssyExport implements FromQuery, WithHeadings, WithMapping, ShouldAut
             Carbon::parse($row->waktu)->format('Y-m-d H:i:s'),
             $row->user_name,
             $row->shift ?? '-',
-            $row->jenis_assy,
-            $kategoriDefect,
             $row->jenis_mobil ?? '-',
             $row->conveyor,
             $row->finalInspectType?->name ?? '-',
