@@ -326,10 +326,10 @@ class Batch3ReworkExportAndFilterTest extends TestCase
         $this->assertSame('thin', $sheet->getStyle('A6')->getBorders()->getTop()->getBorderStyle());
         $this->assertSame('thin', $sheet->getStyle('A6')->getBorders()->getRight()->getBorderStyle());
 
-        // 4. Header baris 5: bold putih, latar hitam (#000000), rata tengah H+V, wrap text, tinggi lebih besar
+        // 4. Header baris 5: bold putih, latar gelap kebiruan (#1F2433), rata tengah H+V, wrap text, tinggi lebih besar
         $this->assertTrue($sheet->getStyle('A5')->getFont()->getBold());
         $this->assertSame('FFFFFF', $sheet->getStyle('A5')->getFont()->getColor()->getRGB());
-        $this->assertSame('000000', $sheet->getStyle('A5')->getFill()->getStartColor()->getRGB());
+        $this->assertSame('1F2433', $sheet->getStyle('A5')->getFill()->getStartColor()->getRGB());
         $this->assertSame('center', $sheet->getStyle('A5')->getAlignment()->getHorizontal());
         $this->assertSame('center', $sheet->getStyle('A5')->getAlignment()->getVertical());
         $this->assertTrue($sheet->getStyle('A5')->getAlignment()->getWrapText());
@@ -341,16 +341,16 @@ class Batch3ReworkExportAndFilterTest extends TestCase
         $this->assertSame('left', $sheet->getStyle('V6')->getAlignment()->getHorizontal());
 
         // 5. Number format DATE (B), Waktu In (G), Waktu Out (H), dan Waktu Rework Menit (I) di baris 6
-        $this->assertSame('dd-mmm-yyyy', $sheet->getStyle('B6')->getNumberFormat()->getFormatCode());
+        $this->assertSame('[$-409]dd-mmm-yyyy', $sheet->getStyle('B6')->getNumberFormat()->getFormatCode());
         $this->assertSame('dd/mm/yyyy hh:mm:ss', $sheet->getStyle('G6')->getNumberFormat()->getFormatCode());
         $this->assertSame('dd/mm/yyyy hh:mm:ss', $sheet->getStyle('H6')->getNumberFormat()->getFormatCode());
-        $this->assertSame('0.00', $sheet->getStyle('I6')->getNumberFormat()->getFormatCode());
+        $this->assertSame('0', $sheet->getStyle('I6')->getNumberFormat()->getFormatCode());
 
         // Nilai terformat di Excel
         $this->assertSame('24-Nov-2026', $sheet->getCell('B6')->getFormattedValue());
         $this->assertSame('24/11/2026 08:00:00', $sheet->getCell('G6')->getFormattedValue());
         $this->assertSame('24/11/2026 08:00:45', $sheet->getCell('H6')->getFormattedValue());
-        $this->assertSame('0.75', $sheet->getCell('I6')->getFormattedValue());
+        $this->assertSame('1', $sheet->getCell('I6')->getFormattedValue());
 
         Storage::delete($tempFile);
     }
@@ -669,6 +669,24 @@ class Batch3ReworkExportAndFilterTest extends TestCase
             'In-DATA Rework Area ALL Periode 01-Dec-2026 sd 03-Dec-2026',
             $exportMixed->headings()[1][0]
         );
+
+        // 4. Locale aplikasi / Carbon diset 'id' -> bulan Desember di judul tetap 'Dec', bukan 'Des'
+        $prevAppLocale = app()->getLocale();
+        $prevCarbonLocale = Carbon::getLocale();
+        app()->setLocale('id');
+        Carbon::setLocale('id');
+        try {
+            $exportLocaleId = new ReworkHistoryExport(new Request([
+                'date_range' => '2026-12-01 to 2026-12-31',
+            ]));
+            $this->assertSame(
+                'In-DATA Rework Area ALL Periode 01-Dec-2026 sd 31-Dec-2026',
+                $exportLocaleId->headings()[1][0]
+            );
+        } finally {
+            app()->setLocale($prevAppLocale);
+            Carbon::setLocale($prevCarbonLocale);
+        }
     }
 
     /**

@@ -27,6 +27,8 @@ class ReworkHistoryExport implements FromQuery, WithHeadings, WithMapping, Shoul
 {
     use Exportable, HasHeaderAutoFilter;
 
+    private const HEADER_FILL_COLOR = '1F2433';
+
     protected $request;
 
     public function __construct($request)
@@ -47,10 +49,10 @@ class ReworkHistoryExport implements FromQuery, WithHeadings, WithMapping, Shoul
     public function columnFormats(): array
     {
         return [
-            $this->columnLetter('DATE')                 => 'dd-mmm-yyyy',
+            $this->columnLetter('DATE')                 => '[$-409]dd-mmm-yyyy',
             $this->columnLetter('Waktu In')             => 'dd/mm/yyyy hh:mm:ss',
             $this->columnLetter('Waktu Out')            => 'dd/mm/yyyy hh:mm:ss',
-            $this->columnLetter('Waktu Rework (Menit)') => '0.00',
+            $this->columnLetter('Waktu Rework (Menit)') => '0',
         ];
     }
 
@@ -93,7 +95,7 @@ class ReworkHistoryExport implements FromQuery, WithHeadings, WithMapping, Shoul
                 ],
                 'fill' => [
                     'fillType'   => Fill::FILL_SOLID,
-                    'startColor' => ['rgb' => '000000'],
+                    'startColor' => ['rgb' => self::HEADER_FILL_COLOR],
                 ],
             ],
             "A5:{$lastColumn}{$highestRow}" => [
