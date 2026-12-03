@@ -426,6 +426,19 @@
                         </label>
                     </div>
 
+                    <div id="rework_lain_lain_wrapper" class="{{ $isInitialLainLain ? '' : 'hidden' }} space-y-1.5">
+                        <label for="rework_lain_lain" class="block text-[11px] font-bold text-gray-600 uppercase tracking-wider">
+                            Nama Defect (Lain-lain) <span class="text-brand">*</span>
+                        </label>
+                        <input type="text"
+                               id="rework_lain_lain"
+                               name="rework_lain_lain"
+                               maxlength="255"
+                               value="{{ old('rework_lain_lain', $first->rework_lain_lain) }}"
+                               placeholder="Tuliskan nama defect"
+                               class="w-full min-h-[48px] bg-white border border-border rounded-xl px-3.5 py-2.5 text-base font-semibold text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-brand/20 focus:border-brand transition-all touch-manipulation">
+                    </div>
+
                     <div id="defect_search_wrapper" class="relative {{ $isInitialLainLain ? 'opacity-50 pointer-events-none' : '' }}">
                         <input type="text"
                                id="defect_search"
@@ -836,10 +849,14 @@
         });
 
         const lainLainToggle = document.getElementById('rework_is_lain_lain');
+        const lainLainWrapper = document.getElementById('rework_lain_lain_wrapper');
+        const lainLainInput = document.getElementById('rework_lain_lain');
         const defectSearchWrapper = document.getElementById('defect_search_wrapper');
 
         function syncLainLainState() {
             const isLain = lainLainToggle && lainLainToggle.checked;
+            if (lainLainWrapper) lainLainWrapper.classList.toggle('hidden', !isLain);
+            if (lainLainInput) lainLainInput.required = isLain;
             if (defectSearchWrapper) {
                 defectSearchWrapper.classList.toggle('opacity-50', isLain);
                 defectSearchWrapper.classList.toggle('pointer-events-none', isLain);
@@ -862,6 +879,11 @@
         reworkEditForm.addEventListener('submit', function(e) {
             const isLain = lainLainToggle && lainLainToggle.checked;
             if (isLain) {
+                if (!lainLainInput || !lainLainInput.value.trim()) {
+                    e.preventDefault();
+                    alert('Nama defect wajib diisi untuk Lain-lain.');
+                    if (lainLainInput) lainLainInput.focus();
+                }
                 return;
             }
             if (selectedDefects.length === 0) {

@@ -335,6 +335,7 @@
                                                 <span class="bg-amber-100 text-amber-800 border border-amber-200 font-black px-1.5 py-0.5 rounded text-[10px] mr-2 shrink-0">
                                                     Lain-lain
                                                 </span>
+                                                <span class="leading-tight text-gray-800">Lain-lain: {{ $item->rework_lain_lain ?: '-' }}</span>
                                             </div>
                                         @else
                                             @php
@@ -518,6 +519,7 @@
                                                                 <span class="bg-amber-100 text-amber-800 border border-amber-200 font-black px-1.5 py-0.5 rounded text-[10px] mr-2 shrink-0">
                                                                     Lain-lain
                                                                 </span>
+                                                                <span class="leading-tight text-gray-800">Lain-lain: {{ $item->rework_lain_lain ?: '-' }}</span>
                                                             </div>
                                                         @else
                                                             @php

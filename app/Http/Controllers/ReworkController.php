@@ -98,6 +98,7 @@ class ReworkController extends Controller
         $request->merge([
             'kanban_assy'      => is_string($request->kanban_assy) ? trim($request->kanban_assy) : $request->kanban_assy,
             'nameplate'        => is_string($request->nameplate) ? strtoupper(trim($request->nameplate)) : $request->nameplate,
+            'rework_lain_lain' => is_string($request->rework_lain_lain) ? trim($request->rework_lain_lain) : $request->rework_lain_lain,
         ]);
 
         $rules = [
@@ -105,6 +106,7 @@ class ReworkController extends Controller
             'nameplate'            => 'required|string|max:255',
             'sub_defect_ids'       => $isLainLain ? 'nullable|array' : 'required|array|min:1',
             'sub_defect_ids.*'     => 'required|integer|exists:sub_defect_types,id',
+            'rework_lain_lain'     => $isLainLain ? 'required|string|max:255' : 'nullable|string|max:255',
             'nameplate_baru'       => 'nullable|string|max:255',
             'no_defective_tag'     => 'nullable|string|max:255',
             'ujung'                => 'nullable|string|max:255',
@@ -138,6 +140,8 @@ class ReworkController extends Controller
             'sub_defect_ids.required' => 'Minimal satu defect harus dipilih.',
             'sub_defect_ids.min'      => 'Minimal satu defect harus dipilih.',
             'sub_defect_ids.*.exists'   => 'Defect yang dipilih tidak valid.',
+            'rework_lain_lain.required' => 'Nama defect wajib diisi untuk Lain-lain.',
+            'rework_lain_lain.max'      => 'Nama defect maksimal 255 karakter.',
             'area_ditemukan.required'   => 'Area ditemukan wajib dipilih.',
         ];
 
@@ -291,6 +295,7 @@ class ReworkController extends Controller
                 'sub_defect_type_id'   => null,
                 'jenis_defect'         => 'Lain-lain',
                 'jenis_sub_defect'     => null,
+                'rework_lain_lain'     => $validated['rework_lain_lain'],
                 'conveyor'             => $resolvedConveyor,
                 'carline_id'           => $resolvedCarlineId,
                 'jenis_mobil'          => $resolvedJenisMobil,
@@ -333,6 +338,7 @@ class ReworkController extends Controller
                     'sub_defect_type_id'   => $sub->id,
                     'jenis_defect'         => $sub->defectType?->name,
                     'jenis_sub_defect'     => $sub->name,
+                    'rework_lain_lain'     => null,
                     'conveyor'             => $resolvedConveyor,
                     'carline_id'           => $resolvedCarlineId,
                     'jenis_mobil'          => $resolvedJenisMobil,
@@ -546,6 +552,7 @@ class ReworkController extends Controller
         $request->merge([
             'kanban_assy'      => is_string($request->kanban_assy) ? trim($request->kanban_assy) : $request->kanban_assy,
             'nameplate'        => is_string($request->nameplate) ? strtoupper(trim($request->nameplate)) : $request->nameplate,
+            'rework_lain_lain' => is_string($request->rework_lain_lain) ? trim($request->rework_lain_lain) : $request->rework_lain_lain,
         ]);
 
         $validated = $request->validate([
@@ -553,6 +560,7 @@ class ReworkController extends Controller
             'nameplate'            => 'required|string|max:255',
             'sub_defect_ids'       => $isLainLain ? 'nullable|array' : 'required|array|min:1',
             'sub_defect_ids.*'     => 'required|integer|exists:sub_defect_types,id',
+            'rework_lain_lain'     => $isLainLain ? 'required|string|max:255' : 'nullable|string|max:255',
             'nameplate_baru'       => 'nullable|string|max:255',
             'no_defective_tag'     => 'nullable|string|max:255',
             'ujung'                => 'nullable|string|max:255',
@@ -588,8 +596,10 @@ class ReworkController extends Controller
             'kanban_assy.required'    => 'Kanban Assy wajib diisi.',
             'nameplate.required'      => 'Nameplate wajib diisi.',
             'sub_defect_ids.required' => 'Minimal satu defect harus dipilih.',
-            'sub_defect_ids.min'      => 'Minimal satu defect harus dipilih.',
-            'sub_defect_ids.*.exists' => 'Defect yang dipilih tidak valid.',
+            'sub_defect_ids.min'        => 'Minimal satu defect harus dipilih.',
+            'sub_defect_ids.*.exists'   => 'Defect yang dipilih tidak valid.',
+            'rework_lain_lain.required' => 'Nama defect wajib diisi untuk Lain-lain.',
+            'rework_lain_lain.max'      => 'Nama defect maksimal 255 karakter.',
         ]);
 
         $subDefects = collect();
@@ -673,11 +683,14 @@ class ReworkController extends Controller
                     'sub_defect_type_id' => null,
                     'jenis_defect'       => 'Lain-lain',
                     'jenis_sub_defect'   => null,
+                    'rework_lain_lain'   => $validated['rework_lain_lain'],
                 ]));
 
                 $existingDefects->where('id', '!=', $template->id)->each->delete();
                 return;
             }
+
+            $sharedUpdates['rework_lain_lain'] = null;
 
             $newSubIds = array_map('intval', $validated['sub_defect_ids']);
 

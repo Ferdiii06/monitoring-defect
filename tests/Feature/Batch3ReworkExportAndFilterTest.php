@@ -690,13 +690,13 @@ class Batch3ReworkExportAndFilterTest extends TestCase
     }
 
     /**
-     * 8. Lain-lain dengan jenis_sub_defect terisi (data lama) tampil isinya, jika kosong tampil '-'.
+     * 8. Lain-lain di export: prioritas rework_lain_lain, lalu jenis_sub_defect, lalu '-'.
      */
     public function test_lain_lain_sub_defect_filled_vs_empty_in_export(): void
     {
         $groupId = (string) Str::uuid();
 
-        $emptySub = Defect::create([
+        $emptyAll = Defect::create([
             'rework_group_id'  => $groupId,
             'user_name'        => 'Operator QA',
             'waktu'            => Carbon::parse('2026-12-01 08:00:00'),
@@ -705,6 +705,7 @@ class Batch3ReworkExportAndFilterTest extends TestCase
             'jenis_assy'       => 'Final Assy',
             'jenis_defect'     => 'Lain-lain',
             'jenis_sub_defect' => null,
+            'rework_lain_lain' => null,
             'quantity'         => 1,
         ]);
 
@@ -717,13 +718,28 @@ class Batch3ReworkExportAndFilterTest extends TestCase
             'jenis_assy'       => 'Final Assy',
             'jenis_defect'     => 'Lain-lain',
             'jenis_sub_defect' => 'SUB DEFECT LAMA',
+            'rework_lain_lain' => null,
+            'quantity'         => 1,
+        ]);
+
+        $filledManual = Defect::create([
+            'rework_group_id'  => $groupId,
+            'user_name'        => 'Operator QA',
+            'waktu'            => Carbon::parse('2026-12-01 08:10:00'),
+            'waktu_in'         => Carbon::parse('2026-12-01 08:10:00'),
+            'status_rework'    => 'OPEN',
+            'jenis_assy'       => 'Final Assy',
+            'jenis_defect'     => 'Lain-lain',
+            'jenis_sub_defect' => 'SUB DEFECT LAMA',
+            'rework_lain_lain' => 'NAMA DEFECT MANUAL',
             'quantity'         => 1,
         ]);
 
         $export = new ReworkHistoryExport(new Request());
         $subIdx = array_search('Nama Sub Defect', $export->tableHeadings(), true);
 
-        $this->assertSame('-', $export->map($emptySub)[$subIdx]);
+        $this->assertSame('-', $export->map($emptyAll)[$subIdx]);
         $this->assertSame('SUB DEFECT LAMA', $export->map($filledSub)[$subIdx]);
+        $this->assertSame('NAMA DEFECT MANUAL', $export->map($filledManual)[$subIdx]);
     }
 }

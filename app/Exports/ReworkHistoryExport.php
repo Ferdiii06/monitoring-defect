@@ -288,9 +288,9 @@ class ReworkHistoryExport implements FromQuery, WithHeadings, WithMapping, Shoul
         $parsedKanban = filled($row->kanban_assy) ? KanbanCodeParser::parseKanban($row->kanban_assy) : null;
         $assyNo = $parsedKanban['assy_number'] ?? (filled($row->kanban_assy) ? $row->kanban_assy : '-');
 
-        $subDefectName = filled($row->jenis_sub_defect)
-            ? $row->jenis_sub_defect
-            : '-';
+        $subDefectName = $row->jenis_defect === 'Lain-lain'
+            ? (filled($row->rework_lain_lain) ? $row->rework_lain_lain : (filled($row->jenis_sub_defect) ? $row->jenis_sub_defect : '-'))
+            : (filled($row->jenis_sub_defect) ? $row->jenis_sub_defect : '-');
 
         return [
             $conveyor,
