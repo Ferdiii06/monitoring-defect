@@ -92,6 +92,7 @@ class PreAssySequenceTest extends TestCase
             'no_sequence'      => 'SEQ-SHOULD-BE-NULL',
             'no_defective_tag' => 'TAG-SHOULD-BE-NULL',
             'area_ditemukan'   => 'Cutting',
+            'ditemukan_oleh'   => 'Operator',
             'nameplate_lama'   => 'NP-SHOULD-BE-NULL',
         ];
 

@@ -157,7 +157,6 @@ class PreAssyZeroDefectAndMachineFlowTest extends TestCase
             'sub_defect'              => '-',
             'jumlah'                  => 0,
             'inspect_quantity'        => 100,
-            // Coba kirim field yang seharusnya tidak ada saat Zero Defect
             'inspect_process_type_id' => $process->id,
             'no_mesin'                => 'MSN-Z1',
             'ditemukan_oleh'          => 'Operator',
@@ -172,8 +171,8 @@ class PreAssyZeroDefectAndMachineFlowTest extends TestCase
         $this->assertEquals('Zero Defect', $saved->jenis_defect);
         $this->assertEquals(0, $saved->quantity);
         $this->assertNull($saved->inspect_process_type_id);
-        $this->assertNull($saved->no_mesin);
-        $this->assertNull($saved->ditemukan_oleh);
+        $this->assertSame('MSN-Z1', $saved->no_mesin);
+        $this->assertSame('Operator', $saved->ditemukan_oleh);
         $this->assertSame('Cutting', $saved->area_ditemukan);
         $this->assertEquals($carline->id, $saved->carline_id);
     }
@@ -316,5 +315,94 @@ class PreAssyZeroDefectAndMachineFlowTest extends TestCase
         $this->assertNull($saved->no_mesin);
         $this->assertNull($saved->inspect_process_type_id);
         $this->assertNull($saved->carline_id);
+    }
+
+    public function test_zero_defect_pre_assy_in_report_not_in_defect_chart_and_legacy_editable(): void
+    {
+        $carline = Carline::create(['name' => 'PA-ZERO-REP', 'jenis_assy' => Carline::AREA_PRE_ASSY]);
+        PreAssyMachine::create(['carline_id' => $carline->id, 'name' => 'MSN-Z9', 'is_active' => true]);
+        AreaDitemukan::firstOrCreate(
+            ['name' => 'Cutting', 'kategori' => AreaDitemukan::KATEGORI_PRE_ASSY],
+            ['tipe' => AreaDitemukan::TIPE_INTERNAL_DEFECT, 'is_active' => true]
+        );
+
+        // 1. Tanpa no_mesin dan ditemukan_oleh pada carline bermesin -> ditolak
+        $resReject = $this->actingAsOperator()->post(route('input_defect.store'), [
+            'type'             => 'Pre Assy',
+            'carline_id'       => $carline->id,
+            'tanggal'          => Carbon::today()->toDateString(),
+            'jam'              => '10:00',
+            'jenis_defect'     => 'Zero Defect',
+            'sub_defect'       => '-',
+            'jumlah'           => 0,
+            'inspect_quantity' => 120,
+            'area_ditemukan'   => 'Cutting',
+        ]);
+        $resReject->assertSessionHasErrors(['no_mesin', 'ditemukan_oleh']);
+
+        // 2. Dengan no_mesin & ditemukan_oleh -> tersimpan, tampil di laporan Pre Assy, tapi tidak di grafik defect
+        $this->actingAsOperator()->post(route('input_defect.store'), [
+            'type'             => 'Pre Assy',
+            'carline_id'       => $carline->id,
+            'tanggal'          => Carbon::today()->toDateString(),
+            'jam'              => '10:00',
+            'jenis_defect'     => 'Zero Defect',
+            'sub_defect'       => '-',
+            'jumlah'           => 0,
+            'inspect_quantity' => 120,
+            'area_ditemukan'   => 'Cutting',
+            'no_mesin'         => 'MSN-Z9',
+            'ditemukan_oleh'   => 'Inspektor',
+        ])->assertRedirect(route('operator.home'));
+
+        $adminRes = $this->withSession([
+            'logged_in' => true,
+            'user_name' => 'Admin QA',
+            'user_role' => 'Administrator',
+        ])->get(route('pre_assy.index'));
+        $adminRes->assertOk();
+        $adminRes->assertSee('Inspektor');
+        $adminRes->assertSee('MSN-Z9');
+
+        $chartRes = $this->withSession([
+            'logged_in' => true,
+            'user_name' => 'Admin QA',
+            'user_role' => 'Administrator',
+        ])->getJson(route('admin.dashboard.analytics', ['mode' => 'pre']));
+        $chartRes->assertOk();
+        $this->assertSame(0, (int) ($chartRes->json('kpi.total_defect') ?? 0));
+        $this->assertSame(0, (int) Defect::operatorInput()->where('jenis_assy', 'Pre Assy')->sum('quantity'));
+
+        // 3. Data Zero Defect lama dengan ditemukan_oleh = null & no_mesin = null tetap dapat diedit
+        $legacyZero = Defect::create([
+            'waktu'            => Carbon::today()->setTime(8, 0),
+            'user_name'        => 'Operator PA',
+            'shift'            => '1A',
+            'jenis_assy'       => 'Pre Assy',
+            'carline_id'       => $carline->id,
+            'area_ditemukan'   => 'Cutting',
+            'jenis_defect'     => 'Zero Defect',
+            'jenis_sub_defect' => '-',
+            'quantity'         => 0,
+            'inspect_quantity' => 50,
+            'no_mesin'         => null,
+            'ditemukan_oleh'   => null,
+        ]);
+
+        $this->actingAsOperator()->put(route('input_defect.update', $legacyZero->id), [
+            'type'             => 'Pre Assy',
+            'carline_id'       => $carline->id,
+            'tanggal'          => Carbon::today()->toDateString(),
+            'jam'              => '08:00',
+            'jenis_defect'     => 'Zero Defect',
+            'sub_defect'       => '-',
+            'jumlah'           => 0,
+            'inspect_quantity' => 60,
+            'area_ditemukan'   => 'Cutting',
+            'no_mesin'         => '',
+            'ditemukan_oleh'   => '',
+        ])->assertRedirect(route('operator.home'));
+
+        $this->assertSame(60, $legacyZero->fresh()->inspect_quantity);
     }
 }

@@ -827,7 +827,22 @@ class FinalAssyReportInvariantTest extends TestCase
         ]);
         $resNonZeroInvalid->assertSessionHasErrors(['ditemukan_oleh' => 'Ditemukan oleh wajib dipilih.']);
 
-        // Zero defect Pre Assy memaksa ditemukan_oleh = null
+        // Zero defect Pre Assy tanpa ditemukan_oleh ditolak
+        $resZeroInvalid = $this->actingAsOperator()->post(route('input_defect.store'), [
+            'tanggal'          => Carbon::now()->format('Y-m-d'),
+            'jam'              => Carbon::now()->format('H:i'),
+            'type'             => 'Pre Assy',
+            'carline_id'       => $carline->id,
+            'jenis_defect'     => 'Zero Defect',
+            'sub_defect'       => '-',
+            'jumlah'           => 0,
+            'inspect_quantity' => 100,
+            'area_ditemukan'   => 'Cutting',
+            'ditemukan_oleh'   => '',
+        ]);
+        $resZeroInvalid->assertSessionHasErrors(['ditemukan_oleh' => 'Ditemukan oleh wajib dipilih.']);
+
+        // Zero defect Pre Assy dengan ditemukan_oleh tersimpan
         $resZeroValid = $this->actingAsOperator()->post(route('input_defect.store'), [
             'tanggal'          => Carbon::now()->format('Y-m-d'),
             'jam'              => Carbon::now()->format('H:i'),
@@ -838,13 +853,13 @@ class FinalAssyReportInvariantTest extends TestCase
             'jumlah'           => 0,
             'inspect_quantity' => 100,
             'area_ditemukan'   => 'Cutting',
-            'ditemukan_oleh'   => 'Inspektor', // dikirim tapi harus dinull-kan oleh server
+            'ditemukan_oleh'   => 'Inspektor',
         ]);
         $resZeroValid->assertSessionHasNoErrors();
 
         $savedZero = Defect::where('jenis_assy', 'Pre Assy')->where('jenis_defect', 'Zero Defect')->latest()->first();
         $this->assertNotNull($savedZero);
-        $this->assertNull($savedZero->ditemukan_oleh);
+        $this->assertSame('Inspektor', $savedZero->ditemukan_oleh);
         $this->assertSame('Cutting', $savedZero->area_ditemukan);
     }
 

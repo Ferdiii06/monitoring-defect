@@ -259,6 +259,27 @@
                         </select>
                         <div class="err" x-show="errors.carline_id" x-text="errors.carline_id"></div>
                     </div>
+                    <div class="row-2" style="margin-top:12px;">
+                        <div class="field" x-show="activeMachines().length > 0">
+                            <label>No Mesin <span class="req">*</span></label>
+                            <select x-model="form.no_mesin">
+                                <option value="">-- Pilih --</option>
+                                <template x-for="m in activeMachines()" :key="m.id">
+                                    <option :value="m.name" x-text="m.name"></option>
+                                </template>
+                            </select>
+                            <div class="err" x-show="errors.no_mesin" x-text="errors.no_mesin"></div>
+                        </div>
+                        <div class="field">
+                            <label>Ditemukan Oleh <span class="req">*</span></label>
+                            <select x-model="form.ditemukan_oleh">
+                                <option value="">-- Pilih --</option>
+                                <option value="Inspektor">Inspektor</option>
+                                <option value="Operator">Operator</option>
+                            </select>
+                            <div class="err" x-show="errors.ditemukan_oleh" x-text="errors.ditemukan_oleh"></div>
+                        </div>
+                    </div>
                 </div>
             </template>
 
@@ -301,30 +322,6 @@
                     <div class="err" x-show="errors.jumlah" x-text="errors.jumlah"></div>
                 </div>
             </div>
-
-            <template x-if="form.type === 'Pre Assy' && !isZeroDefect()">
-                <div class="row-2">
-                    <div class="field" x-show="activeMachines().length > 0">
-                        <label>No Mesin <span class="req">*</span></label>
-                        <select x-model="form.no_mesin">
-                            <option value="">-- Pilih --</option>
-                            <template x-for="m in activeMachines()" :key="m.id">
-                                <option :value="m.name" x-text="m.name"></option>
-                            </template>
-                        </select>
-                        <div class="err" x-show="errors.no_mesin" x-text="errors.no_mesin"></div>
-                    </div>
-                    <div class="field">
-                        <label>Ditemukan Oleh <span class="req">*</span></label>
-                        <select x-model="form.ditemukan_oleh">
-                            <option value="">-- Pilih --</option>
-                            <option value="Inspektor">Inspektor</option>
-                            <option value="Operator">Operator</option>
-                        </select>
-                        <div class="err" x-show="errors.ditemukan_oleh" x-text="errors.ditemukan_oleh"></div>
-                    </div>
-                </div>
-            </template>
 
             <div class="row-2" x-show="form.type === 'Final Assy' && !isZeroDefect()">
                 <div class="field">
@@ -572,10 +569,8 @@
                 } else {
                     if (!this.form.carline_id) err.carline_id = 'Carline wajib dipilih.';
                     if (!this.form.area_ditemukan) err.area_ditemukan = 'Area ditemukan Pre Assy wajib dipilih.';
-                    if (!this.isZeroDefect()) {
-                        if (this.activeMachines().length > 0 && !this.form.no_mesin) err.no_mesin = 'Nomor mesin wajib dipilih.';
-                        if (!this.form.ditemukan_oleh) err.ditemukan_oleh = 'Ditemukan oleh wajib dipilih.';
-                    }
+                    if (this.activeMachines().length > 0 && !this.form.no_mesin) err.no_mesin = 'Nomor mesin wajib dipilih.';
+                    if (!this.form.ditemukan_oleh) err.ditemukan_oleh = 'Ditemukan oleh wajib dipilih.';
                 }
 
                 this.errors = err;

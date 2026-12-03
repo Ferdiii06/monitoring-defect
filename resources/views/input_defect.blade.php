@@ -129,6 +129,38 @@
                     </select>
                 </div>
 
+                <!-- NO MESIN (Khusus Pre Assy - tepat di bawah CARLINE, tetap tampil saat Zero Defect) -->
+                <template x-if="form.type === 'Pre Assy'">
+                    <div class="space-y-1.5">
+                        <label class="block text-[11px] font-bold text-gray-600 uppercase tracking-wider">
+                            NO MESIN <span x-show="currentPreAssyMachines.length > 0 && !isOldNoMesinEmpty" class="text-brand">*</span>
+                        </label>
+                        <select name="no_mesin" 
+                                x-model="form.no_mesin" 
+                                :disabled="!form.carline_id || currentPreAssyMachines.length === 0"
+                                class="w-full min-h-[48px] bg-white border border-border rounded-xl px-3.5 py-2.5 text-sm font-semibold text-gray-900 focus:outline-none focus:ring-2 focus:ring-brand/20 focus:border-brand cursor-pointer disabled:bg-gray-100 disabled:text-gray-400 disabled:cursor-not-allowed"
+                                :required="form.type === 'Pre Assy' && currentPreAssyMachines.length > 0 && !isOldNoMesinEmpty">
+                            <template x-if="!form.carline_id">
+                                <option value="" disabled selected>Pilih Carline terlebih dahulu...</option>
+                            </template>
+                            <template x-if="form.carline_id && currentPreAssyMachines.length === 0">
+                                <option value="" disabled selected>Belum ada mesin untuk carline ini</option>
+                            </template>
+                            <template x-if="form.carline_id && currentPreAssyMachines.length > 0">
+                                <option value="" :disabled="currentPreAssyMachines.length > 0 && !isOldNoMesinEmpty">Pilih Nomor Mesin...</option>
+                            </template>
+                            <template x-for="m in currentPreAssyMachines" :key="m.id">
+                                <option :value="m.name" x-text="m.name"></option>
+                            </template>
+                            @if(isset($defect) && $defect->no_mesin)
+                                <template x-if="!currentPreAssyMachines.some(m => m.name === '{{ addslashes($defect->no_mesin) }}')">
+                                    <option value="{{ $defect->no_mesin }}">{{ $defect->no_mesin }} (Lama)</option>
+                                </template>
+                            @endif
+                        </select>
+                    </div>
+                </template>
+
                 <!-- AREA PRE ASSY (Selalu tampil untuk Pre Assy) -->
                 <div x-show="form.type === 'Pre Assy'" class="space-y-1.5">
                     <label class="block text-[11px] font-bold text-gray-600 uppercase tracking-wider">AREA <span class="text-brand">*</span></label>
@@ -147,6 +179,35 @@
                         @endif
                     </select>
                 </div>
+
+                <!-- DITEMUKAN OLEH (Card Segmented Picker 2 Opsi - Khusus Pre Assy, di atas & tidak terpengaruh Zero Defect) -->
+                <template x-if="form.type === 'Pre Assy'">
+                    <div class="space-y-1.5">
+                        <label class="block text-[11px] font-bold text-gray-600 uppercase tracking-wider">
+                            DITEMUKAN OLEH <span class="text-brand">*</span>
+                        </label>
+                        <input type="hidden" name="ditemukan_oleh" :value="form.ditemukan_oleh">
+                        <div class="grid grid-cols-2 gap-2">
+                            <button type="button"
+                                    @click="form.ditemukan_oleh = form.ditemukan_oleh === 'Inspektor' ? '' : 'Inspektor'"
+                                    class="min-h-[48px] px-3 py-2.5 rounded-xl text-xs font-bold border transition-all text-center flex items-center justify-center space-x-1.5 active:scale-95 touch-manipulation"
+                                    :class="form.ditemukan_oleh === 'Inspektor' ? 'bg-red-50 border-brand text-brand shadow-xs' : 'bg-white border-border text-gray-600 hover:bg-gray-50'">
+                                <span class="w-2 h-2 rounded-full" :class="form.ditemukan_oleh === 'Inspektor' ? 'bg-brand' : 'bg-gray-300'"></span>
+                                <span>Inspektor</span>
+                            </button>
+                            <button type="button"
+                                    @click="form.ditemukan_oleh = form.ditemukan_oleh === 'Operator' ? '' : 'Operator'"
+                                    class="min-h-[48px] px-3 py-2.5 rounded-xl text-xs font-bold border transition-all text-center flex items-center justify-center space-x-1.5 active:scale-95 touch-manipulation"
+                                    :class="form.ditemukan_oleh === 'Operator' ? 'bg-red-50 border-brand text-brand shadow-xs' : 'bg-white border-border text-gray-600 hover:bg-gray-50'">
+                                <span class="w-2 h-2 rounded-full" :class="form.ditemukan_oleh === 'Operator' ? 'bg-brand' : 'bg-gray-300'"></span>
+                                <span>Operator</span>
+                            </button>
+                        </div>
+                        @error('ditemukan_oleh')
+                            <p class="text-[11px] text-brand font-medium mt-1">{{ $message }}</p>
+                        @enderror
+                    </div>
+                </template>
 
                 <!-- QUANTITY INSPECT TYPE (Khusus Final Assy & MAZDA) -->
                 <div x-show="showFinalInspectType" x-transition class="space-y-1.5">
@@ -284,37 +345,6 @@
                     </template>
                 @endif
 
-                <!-- DITEMUKAN OLEH (Card Segmented Picker 2 Opsi - Khusus Pre Assy) -->
-                <template x-if="form.type === 'Pre Assy'">
-                    <div class="space-y-1.5">
-                        <label class="block text-[11px] font-bold text-gray-600 uppercase tracking-wider">
-                            DITEMUKAN OLEH <span x-show="form.jenis_defect !== 'Zero Defect'" class="text-brand">*</span>
-                        </label>
-                        <input type="hidden" name="ditemukan_oleh" :value="form.jenis_defect === 'Zero Defect' ? '' : form.ditemukan_oleh" :disabled="form.jenis_defect === 'Zero Defect'">
-                        <div class="grid grid-cols-2 gap-2">
-                            <button type="button"
-                                    :disabled="form.jenis_defect === 'Zero Defect'"
-                                    @click="form.ditemukan_oleh = form.ditemukan_oleh === 'Inspektor' ? '' : 'Inspektor'"
-                                    class="min-h-[48px] px-3 py-2.5 rounded-xl text-xs font-bold border transition-all text-center flex items-center justify-center space-x-1.5 active:scale-95 touch-manipulation"
-                                    :class="form.jenis_defect === 'Zero Defect' ? 'bg-gray-100 border-gray-200 text-gray-400 cursor-not-allowed opacity-60' : (form.ditemukan_oleh === 'Inspektor' ? 'bg-red-50 border-brand text-brand shadow-xs' : 'bg-white border-border text-gray-600 hover:bg-gray-50')">
-                                <span class="w-2 h-2 rounded-full" :class="form.jenis_defect === 'Zero Defect' ? 'bg-gray-300' : (form.ditemukan_oleh === 'Inspektor' ? 'bg-brand' : 'bg-gray-300')"></span>
-                                <span>Inspektor</span>
-                            </button>
-                            <button type="button"
-                                    :disabled="form.jenis_defect === 'Zero Defect'"
-                                    @click="form.ditemukan_oleh = form.ditemukan_oleh === 'Operator' ? '' : 'Operator'"
-                                    class="min-h-[48px] px-3 py-2.5 rounded-xl text-xs font-bold border transition-all text-center flex items-center justify-center space-x-1.5 active:scale-95 touch-manipulation"
-                                    :class="form.jenis_defect === 'Zero Defect' ? 'bg-gray-100 border-gray-200 text-gray-400 cursor-not-allowed opacity-60' : (form.ditemukan_oleh === 'Operator' ? 'bg-red-50 border-brand text-brand shadow-xs' : 'bg-white border-border text-gray-600 hover:bg-gray-50')">
-                                <span class="w-2 h-2 rounded-full" :class="form.jenis_defect === 'Zero Defect' ? 'bg-gray-300' : (form.ditemukan_oleh === 'Operator' ? 'bg-brand' : 'bg-gray-300')"></span>
-                                <span>Operator</span>
-                            </button>
-                        </div>
-                        @error('ditemukan_oleh')
-                            <p class="text-[11px] text-brand font-medium mt-1">{{ $message }}</p>
-                        @enderror
-                    </div>
-                </template>
-
                 <!-- DYNAMIC FIELDS SECTION -->
                 <template x-if="form.type === 'Final Assy'">
                     <div class="space-y-3.5 pt-2 border-t border-gray-100">
@@ -354,36 +384,6 @@
                         <span class="block text-[10px] font-black text-gray-400 uppercase tracking-widest">Detail Pre Assy</span>
                         
                         <x-form-input label="NO TERMINAL (OPSIONAL)" type="text" name="no_terminal" x-model="form.no_terminal" placeholder="Masukkan Nomor Terminal..." />
-                        
-                        <!-- NO MESIN (Dropdown Khusus Pre Assy & Ada Defect) -->
-                        <div x-show="form.jenis_defect !== 'Zero Defect'" class="space-y-1.5">
-                            <label class="block text-[11px] font-bold text-gray-600 uppercase tracking-wider">
-                                NO MESIN <span x-show="currentPreAssyMachines.length > 0 && !isOldNoMesinEmpty" class="text-brand">*</span>
-                            </label>
-                            <select name="no_mesin" 
-                                    x-model="form.no_mesin" 
-                                    :disabled="!form.carline_id || currentPreAssyMachines.length === 0"
-                                    class="w-full min-h-[48px] bg-white border border-border rounded-xl px-3.5 py-2.5 text-sm font-semibold text-gray-900 focus:outline-none focus:ring-2 focus:ring-brand/20 focus:border-brand cursor-pointer disabled:bg-gray-100 disabled:text-gray-400 disabled:cursor-not-allowed"
-                                    :required="form.type === 'Pre Assy' && form.jenis_defect !== 'Zero Defect' && currentPreAssyMachines.length > 0 && !isOldNoMesinEmpty">
-                                <template x-if="!form.carline_id">
-                                    <option value="" disabled selected>Pilih Carline terlebih dahulu...</option>
-                                </template>
-                                <template x-if="form.carline_id && currentPreAssyMachines.length === 0">
-                                    <option value="" disabled selected>Belum ada mesin untuk carline ini</option>
-                                </template>
-                                <template x-if="form.carline_id && currentPreAssyMachines.length > 0">
-                                    <option value="" :disabled="currentPreAssyMachines.length > 0 && !isOldNoMesinEmpty">Pilih Nomor Mesin...</option>
-                                </template>
-                                <template x-for="m in currentPreAssyMachines" :key="m.id">
-                                    <option :value="m.name" x-text="m.name"></option>
-                                </template>
-                                @if(isset($defect) && $defect->no_mesin)
-                                    <template x-if="!currentPreAssyMachines.some(m => m.name === '{{ addslashes($defect->no_mesin) }}')">
-                                        <option value="{{ $defect->no_mesin }}">{{ $defect->no_mesin }} (Lama)</option>
-                                    </template>
-                                @endif
-                            </select>
-                        </div>
 
                         <div class="space-y-1.5">
                             <label class="block text-[11px] font-bold text-gray-600 uppercase tracking-wider">KETERANGAN (OPSIONAL)</label>
@@ -562,6 +562,7 @@
             isSubmitting: false,
             isEdit: {{ isset($defect) ? 'true' : 'false' }},
             isOldNoMesinEmpty: {{ (isset($defect) && empty($defect->no_mesin)) ? 'true' : 'false' }},
+            isOldDitemukanOlehEmpty: {{ (isset($defect) && empty($defect->ditemukan_oleh)) ? 'true' : 'false' }},
             initialCarlineId: '{{ old("carline_id", $defect->carline_id ?? "") }}',
             conveyorMap: conveyorMap,
             preAssyCarlines: preAssyCarlines,
@@ -694,8 +695,6 @@
                     this.form.jumlah = 0;
                     if (this.form.type === 'Pre Assy') {
                         this.form.inspect_process_type_id = '';
-                        this.form.no_mesin = '';
-                        this.form.ditemukan_oleh = '';
                         this.form.no_sequence = '';
                         this.form.no_defective_tag = '';
                     }
@@ -738,14 +737,12 @@
                     if (!this.form.area_ditemukan) {
                         return false;
                     }
-                    if (!isZeroDefect) {
-                        if (!this.form.ditemukan_oleh) {
-                            return false;
-                        }
-                        const hasMachines = this.currentPreAssyMachines && this.currentPreAssyMachines.length > 0;
-                        if (hasMachines && !this.isOldNoMesinEmpty && !this.form.no_mesin) {
-                            return false;
-                        }
+                    if (!(isZeroDefect && this.isOldDitemukanOlehEmpty) && !this.form.ditemukan_oleh) {
+                        return false;
+                    }
+                    const hasMachines = this.currentPreAssyMachines && this.currentPreAssyMachines.length > 0;
+                    if (hasMachines && !this.isOldNoMesinEmpty && !this.form.no_mesin) {
+                        return false;
                     }
                 } else {
                     return false;
@@ -850,8 +847,6 @@
                     this.form.jumlah = 0;
                     if (this.form.type === 'Pre Assy') {
                         this.form.inspect_process_type_id = '';
-                        this.form.no_mesin = '';
-                        this.form.ditemukan_oleh = '';
                         this.form.no_sequence = '';
                         this.form.no_defective_tag = '';
                     }

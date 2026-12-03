@@ -957,7 +957,7 @@ class ReportController extends Controller
             'job_station'              => 'nullable|string|max:255',
             'keterangan'               => 'nullable|string',
             'no_terminal'              => 'nullable|string|max:255',
-            'no_mesin'                 => ($isPreAssy && !$isZeroDefect && $hasActiveMachines) ? 'required|string|max:255' : 'nullable|string|max:255',
+            'no_mesin'                 => ($isPreAssy && $hasActiveMachines) ? 'required|string|max:255' : 'nullable|string|max:255',
             'nameplate_lama'           => 'nullable|string|max:255',
             'no_defective_tag'         => 'nullable|string|max:255',
             'no_sequence'              => 'nullable|string|max:255',
@@ -967,7 +967,7 @@ class ReportController extends Controller
             'final_inspect_type_id'    => $this->getFinalInspectTypeValidationRules($isApplicable, $jenisMobil, $conveyor),
             'defect_type_id'           => 'nullable|exists:defect_types,id',
             'sub_defect_type_id'       => 'nullable|exists:sub_defect_types,id',
-            'ditemukan_oleh'           => ($isPreAssy && !$isZeroDefect) ? 'required|in:Inspektor,Operator' : 'nullable|in:Inspektor,Operator',
+            'ditemukan_oleh'           => $isPreAssy ? 'required|in:Inspektor,Operator' : 'nullable|in:Inspektor,Operator',
         ], [
             'end_number.required'              => 'Nomor End (#) wajib diisi.',
             'area_ditemukan.required'          => $isPreAssy ? 'Area ditemukan Pre Assy wajib dipilih.' : 'Area ditemukan wajib diisi.',
@@ -1008,7 +1008,7 @@ class ReportController extends Controller
         $areaDitemukan = $areaAndProcess['area_ditemukan'];
         $inspectProcessTypeId = $areaAndProcess['inspect_process_type_id'];
 
-        $noMesin = ($isPreAssy && !$isZeroDefect && filled($validated['no_mesin'] ?? null))
+        $noMesin = ($isPreAssy && filled($validated['no_mesin'] ?? null))
             ? trim((string) $validated['no_mesin'])
             : null;
 
@@ -1052,7 +1052,7 @@ class ReportController extends Controller
             'final_inspect_type_id'    => filled($finalInspectTypeId) ? $finalInspectTypeId : null,
             'defect_type_id'           => filled($validated['defect_type_id'] ?? null) ? $validated['defect_type_id'] : null,
             'sub_defect_type_id'       => $isZeroDefect ? null : (filled($validated['sub_defect_type_id'] ?? null) ? $validated['sub_defect_type_id'] : null),
-            'ditemukan_oleh'           => ($isPreAssy && !$isZeroDefect) ? ($validated['ditemukan_oleh'] ?? null) : null,
+            'ditemukan_oleh'           => $isPreAssy ? ($validated['ditemukan_oleh'] ?? null) : null,
         ]);
 
         $lineOrCarline = $isPreAssy ? ($defect->carline?->name ?? '-') : ($validated['jenis_mobil'] . ' (' . ($validated['conveyor'] ?? '-') . ')');
@@ -1206,8 +1206,9 @@ class ReportController extends Controller
         $targetCarlineId = $request->input('carline_id') ?: $defect->carline_id;
         $hasActiveMachines = $isPreAssy && $this->isCarlineHasActiveMachines($targetCarlineId);
         $isOldNoMesinEmpty = empty($defect->no_mesin);
+        $isOldDitemukanOlehEmpty = empty($defect->ditemukan_oleh);
 
-        $noMesinRule = ($isPreAssy && !$isZeroDefect && $hasActiveMachines && !$isOldNoMesinEmpty)
+        $noMesinRule = ($isPreAssy && $hasActiveMachines && !$isOldNoMesinEmpty)
             ? 'required|string|max:255'
             : 'nullable|string|max:255';
 
@@ -1241,7 +1242,7 @@ class ReportController extends Controller
             'final_inspect_type_id'    => $this->getFinalInspectTypeValidationRules($isApplicable, $jenisMobil, $conveyor),
             'defect_type_id'           => 'nullable|exists:defect_types,id',
             'sub_defect_type_id'       => 'nullable|exists:sub_defect_types,id',
-            'ditemukan_oleh'           => ($isPreAssy && !$isZeroDefect) ? 'required|in:Inspektor,Operator' : 'nullable|in:Inspektor,Operator',
+            'ditemukan_oleh'           => ($isPreAssy && !($isZeroDefect && $isOldDitemukanOlehEmpty)) ? 'required|in:Inspektor,Operator' : 'nullable|in:Inspektor,Operator',
             'pattern'                  => 'nullable|string|max:255',
         ], [
             'end_number.required'              => 'Nomor End (#) wajib diisi.',
@@ -1281,7 +1282,7 @@ class ReportController extends Controller
         $areaDitemukan = $areaAndProcess['area_ditemukan'];
         $inspectProcessTypeId = $areaAndProcess['inspect_process_type_id'];
 
-        $noMesin = ($isPreAssyRecord && !$isZeroDefect && filled($validated['no_mesin'] ?? null))
+        $noMesin = ($isPreAssyRecord && filled($validated['no_mesin'] ?? null))
             ? trim((string) $validated['no_mesin'])
             : null;
 
@@ -1322,7 +1323,7 @@ class ReportController extends Controller
             'final_inspect_type_id'    => filled($finalInspectTypeId) ? $finalInspectTypeId : null,
             'defect_type_id'           => filled($validated['defect_type_id'] ?? null) ? $validated['defect_type_id'] : null,
             'sub_defect_type_id'       => $isZeroDefect ? null : (filled($validated['sub_defect_type_id'] ?? null) ? $validated['sub_defect_type_id'] : null),
-            'ditemukan_oleh'           => ($isPreAssyRecord && !$isZeroDefect) ? ($validated['ditemukan_oleh'] ?? null) : null,
+            'ditemukan_oleh'           => $isPreAssyRecord ? ($validated['ditemukan_oleh'] ?? null) : null,
             'pattern'                  => $validated['pattern'] ?? null,
         ]);
 
@@ -1512,8 +1513,9 @@ class ReportController extends Controller
         $targetCarlineId = $request->input('carline_id') ?: $defect->carline_id;
         $hasActiveMachines = $isPreAssy && $this->isCarlineHasActiveMachines($targetCarlineId);
         $isOldNoMesinEmpty = empty($defect->no_mesin);
+        $isOldDitemukanOlehEmpty = empty($defect->ditemukan_oleh);
 
-        $noMesinRule = ($isPreAssy && !$isZeroDefect && $hasActiveMachines && !$isOldNoMesinEmpty)
+        $noMesinRule = ($isPreAssy && $hasActiveMachines && !$isOldNoMesinEmpty)
             ? 'required|string|max:255'
             : 'nullable|string|max:255';
 
@@ -1547,7 +1549,7 @@ class ReportController extends Controller
             'final_inspect_type_id'    => $this->getFinalInspectTypeValidationRules($isApplicable, $jenisMobil, $conveyor),
             'defect_type_id'           => 'nullable|exists:defect_types,id',
             'sub_defect_type_id'       => 'nullable|exists:sub_defect_types,id',
-            'ditemukan_oleh'           => ($isPreAssy && !$isZeroDefect) ? 'required|in:Inspektor,Operator' : 'nullable|in:Inspektor,Operator',
+            'ditemukan_oleh'           => ($isPreAssy && !($isZeroDefect && $isOldDitemukanOlehEmpty)) ? 'required|in:Inspektor,Operator' : 'nullable|in:Inspektor,Operator',
             'pattern'                  => 'nullable|string|max:255',
         ], [
             'end_number.required'              => 'Nomor End (#) wajib diisi.',
@@ -1587,7 +1589,7 @@ class ReportController extends Controller
         $areaDitemukan = $areaAndProcess['area_ditemukan'];
         $inspectProcessTypeId = $areaAndProcess['inspect_process_type_id'];
 
-        $noMesin = ($isPreAssyRecord && !$isZeroDefect && filled($validated['no_mesin'] ?? null))
+        $noMesin = ($isPreAssyRecord && filled($validated['no_mesin'] ?? null))
             ? trim((string) $validated['no_mesin'])
             : null;
 
@@ -1628,7 +1630,7 @@ class ReportController extends Controller
             'final_inspect_type_id'    => filled($finalInspectTypeId) ? $finalInspectTypeId : null,
             'defect_type_id'           => filled($validated['defect_type_id'] ?? null) ? $validated['defect_type_id'] : null,
             'sub_defect_type_id'       => $isZeroDefect ? null : (filled($validated['sub_defect_type_id'] ?? null) ? $validated['sub_defect_type_id'] : null),
-            'ditemukan_oleh'           => ($isPreAssyRecord && !$isZeroDefect) ? ($validated['ditemukan_oleh'] ?? null) : null,
+            'ditemukan_oleh'           => $isPreAssyRecord ? ($validated['ditemukan_oleh'] ?? null) : null,
             'pattern'                  => $validated['pattern'] ?? null,
         ]);
 

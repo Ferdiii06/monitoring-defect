@@ -438,22 +438,20 @@ class DefectExcelParserService
 
         // Ditemukan Oleh (wajib jika non-Zero Defect)
         $ditemukanOleh = null;
-        if (!$isZeroDefect) {
-            $doRaw = $this->validateRequiredText($assoc['Ditemukan Oleh'], 'Ditemukan Oleh', $sheet, $rowNum, $errors);
-            if ($doRaw !== null) {
-                if (strcasecmp($doRaw, 'Inspektor') === 0) {
-                    $ditemukanOleh = 'Inspektor';
-                } elseif (strcasecmp($doRaw, 'Operator') === 0) {
-                    $ditemukanOleh = 'Operator';
-                } else {
-                    $errors[] = ['sheet' => $sheet, 'row' => $rowNum, 'column' => 'Ditemukan Oleh', 'reason' => "Ditemukan Oleh harus 'Inspektor' atau 'Operator'."];
-                }
+        $doRaw = $this->validateRequiredText($assoc['Ditemukan Oleh'], 'Ditemukan Oleh', $sheet, $rowNum, $errors);
+        if ($doRaw !== null) {
+            if (strcasecmp($doRaw, 'Inspektor') === 0) {
+                $ditemukanOleh = 'Inspektor';
+            } elseif (strcasecmp($doRaw, 'Operator') === 0) {
+                $ditemukanOleh = 'Operator';
+            } else {
+                $errors[] = ['sheet' => $sheet, 'row' => $rowNum, 'column' => 'Ditemukan Oleh', 'reason' => "Ditemukan Oleh harus 'Inspektor' atau 'Operator'."];
             }
         }
 
-        // No Mesin (wajib jika carline punya mesin aktif & non-Zero Defect)
+        // No Mesin (wajib jika carline punya mesin aktif)
         $noMesin = null;
-        if (!$isZeroDefect && $carline) {
+        if ($carline) {
             $carlineMachines = $this->machinesByCarline->get($carline->id, collect());
             $hasActiveMachines = $carlineMachines->isNotEmpty();
             $mesinRaw = $this->trimOrNull($assoc['No Mesin']);
@@ -480,7 +478,7 @@ class DefectExcelParserService
             if ($rawQty !== null && $rawQty !== '0') {
                 $ignoredCols[] = 'Jumlah';
             }
-            foreach (['No Sequence', 'No Defective Tag', 'Ditemukan Oleh', 'No Mesin'] as $zCol) {
+            foreach (['No Sequence', 'No Defective Tag'] as $zCol) {
                 if ($this->trimOrNull($assoc[$zCol]) !== null) {
                     $ignoredCols[] = $zCol;
                 }
@@ -505,7 +503,7 @@ class DefectExcelParserService
             if ($rawQty !== null && $rawQty !== '0') {
                 $ignoredCols[] = 'Jumlah';
             }
-            foreach (['No Sequence', 'No Defective Tag', 'Ditemukan Oleh', 'No Mesin'] as $zCol) {
+            foreach (['No Sequence', 'No Defective Tag'] as $zCol) {
                 if ($this->trimOrNull($assoc[$zCol]) !== null) {
                     $ignoredCols[] = $zCol;
                 }

@@ -109,7 +109,7 @@ class DefectImportAdminTest extends TestCase
 
         $file = $this->makeExcelUpload(
             finalRows: [['2026-11-29', '08:30', '1A', 'Budi', 'TOYOTA', 'AVANZA', '', 'Terdapat Cacat', 'Scratch', 2, 50, '', '', 'E1', '', '', 'CK', '', '']],
-            preRows: [['2026-11-29', '09:00', '1A', 'Siti', 'K15', 'Cutting', 'Zero Defect', '-', 0, 100, '', '', '', '', '', '']]
+            preRows: [['2026-11-29', '09:00', '1A', 'Siti', 'K15', 'Cutting', 'Zero Defect', '-', 0, 100, '', '', 'Operator', '', '', '']]
         );
 
         $previewRes = $this->withSession($this->adminSession())->post(route('admin.defect_import.preview'), ['file' => $file]);
@@ -212,7 +212,7 @@ class DefectImportAdminTest extends TestCase
 
         $file = $this->makeExcelUpload(
             finalRows: [['2026-11-29', '08:30', '1A', 'Budi', 'TOYOTA', 'AVANZA', '', 'Terdapat Cacat', 'Scratch', 2, 50, '', '', 'E1', '', '', 'CK', '', '']],
-            preRows: [['2026-11-29', '09:00', '1A', 'Siti', 'K15', 'Cutting', 'Zero Defect', '-', 0, 100, '', '', '', '', '', '']]
+            preRows: [['2026-11-29', '09:00', '1A', 'Siti', 'K15', 'Cutting', 'Zero Defect', '-', 0, 100, '', '', 'Operator', '', '', '']]
         );
         $p = $this->withSession($this->adminSession())->post(route('admin.defect_import.preview'), ['file' => $file]);
         $this->withSession($this->adminSession())->post(route('admin.defect_import.store'), ['token' => $p->viewData('token')]);
@@ -256,7 +256,7 @@ class DefectImportAdminTest extends TestCase
         $this->seedMaster();
 
         $finalRows = array_fill(0, 1000, ['2026-11-29', '08:30', '1A', 'Budi', 'TOYOTA', 'AVANZA', '', 'Zero Defect', '-', 0, 50, '', '', '', '', '', 'CK', '', '']);
-        $preRows = array_fill(0, 1000, ['2026-11-29', '09:00', '1A', 'Siti', 'K15', 'Cutting', 'Zero Defect', '-', 0, 100, '', '', '', '', '', '']);
+        $preRows = array_fill(0, 1000, ['2026-11-29', '09:00', '1A', 'Siti', 'K15', 'Cutting', 'Zero Defect', '-', 0, 100, '', '', 'Operator', '', '', '']);
 
         $file = $this->makeExcelUpload(finalRows: $finalRows, preRows: $preRows);
         $start = microtime(true);

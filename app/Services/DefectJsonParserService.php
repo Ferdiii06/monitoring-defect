@@ -241,7 +241,7 @@ class DefectJsonParserService
                 'job_station'             => 'nullable|string|max:255',
                 'keterangan'              => 'nullable|string',
                 'no_terminal'             => 'nullable|string|max:255',
-                'no_mesin'                => ($isPreAssy && !$isZeroDefect && $hasActiveMachines) ? 'required|string|max:255' : 'nullable|string|max:255',
+                'no_mesin'                => ($isPreAssy && $hasActiveMachines) ? 'required|string|max:255' : 'nullable|string|max:255',
                 'nameplate_lama'          => 'nullable|string|max:255',
                 'no_defective_tag'        => 'nullable|string|max:255',
                 'no_sequence'             => 'nullable|string|max:255',
@@ -250,7 +250,7 @@ class DefectJsonParserService
                 'final_inspect_type_id'   => $finalInspectRules,
                 'defect_type_id'          => 'nullable|exists:defect_types,id',
                 'sub_defect_type_id'      => 'nullable|exists:sub_defect_types,id',
-                'ditemukan_oleh'          => ($isPreAssy && !$isZeroDefect) ? 'required|in:Inspektor,Operator' : 'nullable|in:Inspektor,Operator',
+                'ditemukan_oleh'          => $isPreAssy ? 'required|in:Inspektor,Operator' : 'nullable|in:Inspektor,Operator',
             ], [
                 'required'             => ':attribute wajib diisi.',
                 'required_if'          => ':attribute wajib diisi.',
@@ -334,7 +334,7 @@ class DefectJsonParserService
                 'job_station'             => $v['job_station'] ?? null,
                 'keterangan'              => $v['keterangan'] ?? null,
                 'no_terminal'             => $v['no_terminal'] ?? null,
-                'no_mesin'                => ($isPreAssy && !$isZeroDefect && filled($v['no_mesin'] ?? null)) ? trim((string) $v['no_mesin']) : null,
+                'no_mesin'                => ($isPreAssy && filled($v['no_mesin'] ?? null)) ? trim((string) $v['no_mesin']) : null,
                 'nameplate_lama'          => $isPreAssy ? null : (filled($v['nameplate_lama'] ?? null) ? trim((string) $v['nameplate_lama']) : null),
                 'no_defective_tag'        => ($isPreAssy && $isZeroDefect) ? null : (filled($v['no_defective_tag'] ?? null) ? trim((string) $v['no_defective_tag']) : null),
                 'no_sequence'             => ($isPreAssy && $isZeroDefect) ? null : (filled($v['no_sequence'] ?? null) ? trim((string) $v['no_sequence']) : null),
@@ -343,7 +343,7 @@ class DefectJsonParserService
                 'final_inspect_type_id'   => (!$isPreAssy && $isApplicable && filled($v['final_inspect_type_id'] ?? null)) ? $v['final_inspect_type_id'] : null,
                 'defect_type_id'          => filled($v['defect_type_id'] ?? null) ? $v['defect_type_id'] : null,
                 'sub_defect_type_id'      => $isZeroDefect ? null : (filled($v['sub_defect_type_id'] ?? null) ? $v['sub_defect_type_id'] : null),
-                'ditemukan_oleh'          => ($isPreAssy && !$isZeroDefect) ? ($v['ditemukan_oleh'] ?? null) : null,
+                'ditemukan_oleh'          => $isPreAssy ? ($v['ditemukan_oleh'] ?? null) : null,
                 'client_uuid'             => $clientUuid,
             ];
 
