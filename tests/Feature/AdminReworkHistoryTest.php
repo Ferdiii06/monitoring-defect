@@ -351,13 +351,15 @@ class AdminReworkHistoryTest extends TestCase
 
         // Two rework areas with different IDs
         $areaBesar = AreaDitemukan::create([
-            'name' => 'AREA_REWORK_BESAR',
-            'tipe' => AreaDitemukan::TIPE_INTERNAL_DEFECT,
+            'name'     => 'AREA_REWORK_BESAR',
+            'kategori' => AreaDitemukan::KATEGORI_REWORK,
+            'tipe'     => AreaDitemukan::TIPE_INTERNAL_DEFECT,
         ]);
 
         $areaKecil = AreaDitemukan::create([
-            'name' => 'AREA_REWORK_KECIL',
-            'tipe' => AreaDitemukan::TIPE_INTERNAL_DEFECT,
+            'name'     => 'AREA_REWORK_KECIL',
+            'kategori' => AreaDitemukan::KATEGORI_REWORK,
+            'tipe'     => AreaDitemukan::TIPE_INTERNAL_DEFECT,
         ]);
 
         // Ensure $areaKecil has smaller id

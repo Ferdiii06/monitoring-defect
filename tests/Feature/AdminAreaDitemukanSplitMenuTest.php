@@ -58,6 +58,7 @@ class AdminAreaDitemukanSplitMenuTest extends TestCase
 
         $response->assertSee('Area Ditemukan Final Assy');
         $response->assertSee('Area Ditemukan Pre Assy');
+        $response->assertSee('Area Rework');
         $response->assertDontSee('Inspect Proses');
         $response->assertDontSee('Inspect Process');
     }

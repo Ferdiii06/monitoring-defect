@@ -43,8 +43,10 @@
                     Kelola data master area ditemukan khusus Pre Assy.
                 @elseif(($kategori ?? null) === \App\Models\AreaDitemukan::KATEGORI_FINAL_ASSY)
                     Kelola data master area ditemukan khusus Final Assy.
+                @elseif(($kategori ?? null) === \App\Models\AreaDitemukan::KATEGORI_REWORK)
+                    Kelola data master area ditemukan khusus Rework.
                 @else
-                    Kelola data master area ditemukan untuk Final Assy dan Pre Assy.
+                    Kelola data master area ditemukan untuk Final Assy, Pre Assy, dan Rework.
                 @endif
             </p>
         </div>
@@ -118,21 +120,22 @@
                             class="w-full border border-gray-200 rounded-lg p-3 text-sm focus:outline-none focus:ring-1 focus:ring-[#8b0000] focus:border-[#8b0000] bg-white text-gray-700 cursor-pointer">
                             <option value="{{ \App\Models\AreaDitemukan::KATEGORI_FINAL_ASSY }}">Final Assy</option>
                             <option value="{{ \App\Models\AreaDitemukan::KATEGORI_PRE_ASSY }}">Pre Assy</option>
+                            <option value="{{ \App\Models\AreaDitemukan::KATEGORI_REWORK }}">Rework</option>
                         </select>
                     </div>
                 @endif
 
                 @if(($kategori ?? null) !== \App\Models\AreaDitemukan::KATEGORI_PRE_ASSY)
-                    <div x-show="addKategori === '{{ \App\Models\AreaDitemukan::KATEGORI_FINAL_ASSY }}'">
+                    <div x-show="addKategori !== '{{ \App\Models\AreaDitemukan::KATEGORI_PRE_ASSY }}'">
                         <label for="tipe" class="block text-xs font-bold text-gray-600 uppercase tracking-wider mb-2">Tipe Defect <span class="text-red-500">*</span></label>
                         <select id="tipe" name="tipe" x-model="addTipe"
                             :disabled="addKategori === '{{ \App\Models\AreaDitemukan::KATEGORI_PRE_ASSY }}'"
-                            :required="addKategori === '{{ \App\Models\AreaDitemukan::KATEGORI_FINAL_ASSY }}'"
+                            :required="addKategori !== '{{ \App\Models\AreaDitemukan::KATEGORI_PRE_ASSY }}'"
                             class="w-full border border-gray-200 rounded-lg p-3 text-sm focus:outline-none focus:ring-1 focus:ring-[#8b0000] focus:border-[#8b0000] bg-white text-gray-700 cursor-pointer">
                             <option value="{{ \App\Models\AreaDitemukan::TIPE_INTERNAL_DEFECT }}">Internal Defect</option>
                             <option value="{{ \App\Models\AreaDitemukan::TIPE_ASSEMBLY_DEFECT }}">Assembly Defect</option>
                         </select>
-                        <p class="text-[11px] text-gray-400 mt-1">Tipe area menentukan klasifikasi defect Final Assy.</p>
+                        <p class="text-[11px] text-gray-400 mt-1">Tipe area menentukan klasifikasi defect Final Assy / Rework.</p>
                         @if(!old('edit_id'))
                             @error('tipe')
                                 <p class="text-[11px] text-red-600 mt-1 font-semibold">{{ $message }}</p>
@@ -166,6 +169,9 @@
                             <button type="button" @click="selectedCategory = '{{ \App\Models\AreaDitemukan::KATEGORI_PRE_ASSY }}'"
                                 :class="selectedCategory === '{{ \App\Models\AreaDitemukan::KATEGORI_PRE_ASSY }}' ? 'bg-white text-[#8b0000] shadow-sm' : 'text-gray-600 hover:text-gray-900'"
                                 class="px-3 py-1.5 rounded-md transition-all">Pre Assy</button>
+                            <button type="button" @click="selectedCategory = '{{ \App\Models\AreaDitemukan::KATEGORI_REWORK }}'"
+                                :class="selectedCategory === '{{ \App\Models\AreaDitemukan::KATEGORI_REWORK }}' ? 'bg-white text-[#8b0000] shadow-sm' : 'text-gray-600 hover:text-gray-900'"
+                                class="px-3 py-1.5 rounded-md transition-all">Rework</button>
                         </div>
                     @endif
                 </div>
@@ -203,6 +209,10 @@
                                             @if($area->kategori === \App\Models\AreaDitemukan::KATEGORI_PRE_ASSY)
                                                 <span class="inline-block bg-sky-50 text-sky-700 border border-sky-200 text-xs font-bold px-2.5 py-0.5 rounded-full tracking-wide">
                                                     Pre Assy
+                                                </span>
+                                            @elseif($area->kategori === \App\Models\AreaDitemukan::KATEGORI_REWORK)
+                                                <span class="inline-block bg-amber-50 text-amber-700 border border-amber-200 text-xs font-bold px-2.5 py-0.5 rounded-full tracking-wide">
+                                                    Rework
                                                 </span>
                                             @else
                                                 <span class="inline-block bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold px-2.5 py-0.5 rounded-full tracking-wide">
@@ -356,16 +366,17 @@
                             class="w-full border border-gray-200 rounded-lg p-3 text-sm focus:outline-none focus:ring-1 focus:ring-[#8b0000] focus:border-[#8b0000] bg-white text-gray-700 cursor-pointer">
                             <option value="{{ \App\Models\AreaDitemukan::KATEGORI_FINAL_ASSY }}">Final Assy</option>
                             <option value="{{ \App\Models\AreaDitemukan::KATEGORI_PRE_ASSY }}">Pre Assy</option>
+                            <option value="{{ \App\Models\AreaDitemukan::KATEGORI_REWORK }}">Rework</option>
                         </select>
                     </div>
                 @endif
 
                 @if(($kategori ?? null) !== \App\Models\AreaDitemukan::KATEGORI_PRE_ASSY)
-                    <div x-show="editKategori === '{{ \App\Models\AreaDitemukan::KATEGORI_FINAL_ASSY }}'">
+                    <div x-show="editKategori !== '{{ \App\Models\AreaDitemukan::KATEGORI_PRE_ASSY }}'">
                         <label class="block text-xs font-bold text-gray-600 uppercase tracking-wider mb-2">Tipe Defect <span class="text-red-500">*</span></label>
                         <select name="tipe" x-model="editTipe"
                             :disabled="editKategori === '{{ \App\Models\AreaDitemukan::KATEGORI_PRE_ASSY }}'"
-                            :required="editKategori === '{{ \App\Models\AreaDitemukan::KATEGORI_FINAL_ASSY }}'"
+                            :required="editKategori !== '{{ \App\Models\AreaDitemukan::KATEGORI_PRE_ASSY }}'"
                             class="w-full border border-gray-200 rounded-lg p-3 text-sm focus:outline-none focus:ring-1 focus:ring-[#8b0000] focus:border-[#8b0000] bg-white text-gray-700 cursor-pointer">
                             <option value="{{ \App\Models\AreaDitemukan::TIPE_INTERNAL_DEFECT }}">Internal Defect</option>
                             <option value="{{ \App\Models\AreaDitemukan::TIPE_ASSEMBLY_DEFECT }}">Assembly Defect</option>
@@ -376,7 +387,7 @@
                             @enderror
                         @endif
                     </div>
-                    <div x-show="editDefectsCount > 0 && (editKategori !== originalKategori || (editKategori === '{{ \App\Models\AreaDitemukan::KATEGORI_FINAL_ASSY }}' && editTipe !== originalTipe))" class="mt-2 p-2.5 bg-amber-50 border border-amber-200 rounded-lg text-xs text-amber-800">
+                    <div x-show="editDefectsCount > 0 && (editKategori !== originalKategori || (editKategori !== '{{ \App\Models\AreaDitemukan::KATEGORI_PRE_ASSY }}' && editTipe !== originalTipe))" class="mt-2 p-2.5 bg-amber-50 border border-amber-200 rounded-lg text-xs text-amber-800">
                         <strong>Peringatan:</strong> Area ini memiliki <span x-text="editDefectsCount"></span> data defect. Mengubah tipe atau kategori akan mempengaruhi filter dan laporan.
                     </div>
                 @endif

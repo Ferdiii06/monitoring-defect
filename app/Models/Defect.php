@@ -169,6 +169,15 @@ class Defect extends Model
     }
 
     /**
+     * Relasi ke AreaDitemukan kategori Rework untuk baris defect rework.
+     */
+    public function reworkAreaDitemukanRef()
+    {
+        return $this->belongsTo(AreaDitemukan::class, 'area_ditemukan', 'name')
+            ->where('kategori', AreaDitemukan::KATEGORI_REWORK);
+    }
+
+    /**
      * Scope untuk menerapkan seluruh parameter filter Final Assy secara terpusat.
      * Digunakan bersama oleh halaman report, kartu KPI, dan endpoint data chart.
      */
