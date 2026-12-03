@@ -57,19 +57,19 @@ class Batch3ReworkExportAndFilterTest extends TestCase
         $headings = $export->headings();
 
         $expectedHeadings = [
-            'No',
+            'CONV',
+            'DATE',
+            'SHIFT',
+            'ASSY NO',
+            'CODE',
             'Status Rework',
             'Waktu In',
             'Waktu Out',
             'Waktu Rework (Menit)',
-            'Shift',
             'Operator Rework',
-            'ASSY NO',
             'No Nameplate Lama',
             'No Nameplate Baru',
             'Jenis Mobil',
-            'Konveyor',
-            'Kode Defect',
             'Jenis Defect',
             'Nama Sub Defect',
             'Quantity',
@@ -87,9 +87,10 @@ class Batch3ReworkExportAndFilterTest extends TestCase
 
         $this->assertCount(26, $tableHeadings);
         $this->assertSame($expectedHeadings, $tableHeadings);
+        $this->assertSame(['CONV', 'DATE', 'SHIFT', 'ASSY NO', 'CODE'], array_slice($tableHeadings, 0, 5));
 
-        // 6 kolom yang disembunyikan tidak boleh muncul
-        foreach (['No Rework', 'Input Susulan', 'No Urut Kanban', 'Status Kanban', 'Tipe Area', 'Group ID'] as $hiddenCol) {
+        // Kolom No dan 6 kolom yang disembunyikan tidak boleh muncul
+        foreach (['No', 'No Rework', 'Input Susulan', 'No Urut Kanban', 'Status Kanban', 'Tipe Area', 'Group ID'] as $hiddenCol) {
             $this->assertNotContains($hiddenCol, $tableHeadings);
         }
 
@@ -164,17 +165,17 @@ class Batch3ReworkExportAndFilterTest extends TestCase
         $mapped2 = $export->map($rows[1]);
         $mapped3 = $export->map($rows[2]);
 
-        // Baris 1: No = 1, Status = OPEN
-        $this->assertEquals(1, $mapped1[0]);
-        $this->assertEquals('OPEN', $mapped1[1]);
+        // Baris 1: Status = OPEN, Jenis Defect = DEFECT 1
+        $this->assertEquals('OPEN', $mapped1[5]);
+        $this->assertEquals('DEFECT 1', $mapped1[13]);
 
-        // Baris 2: No = 2, Status = OPEN (1 harness dengan 2 defect tetap jadi 2 baris)
-        $this->assertEquals(2, $mapped2[0]);
-        $this->assertEquals('OPEN', $mapped2[1]);
+        // Baris 2: Status = OPEN, Jenis Defect = DEFECT 2 (1 harness dengan 2 defect tetap jadi 2 baris)
+        $this->assertEquals('OPEN', $mapped2[5]);
+        $this->assertEquals('DEFECT 2', $mapped2[13]);
 
-        // Baris 3: No = 3, Status = CLOSE (harness kedua)
-        $this->assertEquals(3, $mapped3[0]);
-        $this->assertEquals('CLOSE', $mapped3[1]);
+        // Baris 3: Status = CLOSE, Jenis Defect = DEFECT 3 (harness kedua)
+        $this->assertEquals('CLOSE', $mapped3[5]);
+        $this->assertEquals('DEFECT 3', $mapped3[13]);
     }
 
     /**
@@ -232,23 +233,25 @@ class Batch3ReworkExportAndFilterTest extends TestCase
 
         $export = new ReworkHistoryExport(new Request());
 
-        // Open: Waktu In tanggal Excel, Waktu Out "-", Durasi "-"
+        // Open: DATE tanggal saja, Waktu In tanggal Excel, Waktu Out "-", Durasi "-"
         $mappedOpen = $export->map($openDefect);
-        $this->assertEquals(Date::dateTimeToExcel(Carbon::parse('2026-11-24 08:15:00')), $mappedOpen[2]);
-        $this->assertSame('-', $mappedOpen[3]); // Waktu Out "-" saat OPEN
-        $this->assertSame('-', $mappedOpen[4]); // Waktu Rework "-" saat OPEN
+        $this->assertEquals(Date::dateTimeToExcel(Carbon::parse('2026-11-24')->startOfDay()), $mappedOpen[1]);
+        $this->assertEquals(Date::dateTimeToExcel(Carbon::parse('2026-11-24 08:15:00')), $mappedOpen[6]);
+        $this->assertSame('-', $mappedOpen[7]); // Waktu Out "-" saat OPEN
+        $this->assertSame('-', $mappedOpen[8]); // Waktu Rework "-" saat OPEN
 
         // Close 35 menit: Waktu In & Out tanggal Excel, Durasi 35.00
         $mappedClose = $export->map($closeDefect);
-        $this->assertEquals(Date::dateTimeToExcel(Carbon::parse('2026-11-24 09:10:00')), $mappedClose[2]);
-        $this->assertEquals(Date::dateTimeToExcel(Carbon::parse('2026-11-24 09:45:00')), $mappedClose[3]);
-        $this->assertEquals(35.0, $mappedClose[4]);
+        $this->assertEquals(Date::dateTimeToExcel(Carbon::parse('2026-11-24')->startOfDay()), $mappedClose[1]);
+        $this->assertEquals(Date::dateTimeToExcel(Carbon::parse('2026-11-24 09:10:00')), $mappedClose[6]);
+        $this->assertEquals(Date::dateTimeToExcel(Carbon::parse('2026-11-24 09:45:00')), $mappedClose[7]);
+        $this->assertEquals(35.0, $mappedClose[8]);
 
         // Close 45 detik: rework 45 detik menghasilkan 0.75
         $mapped45s = $export->map($defect45s);
-        $this->assertEquals(Date::dateTimeToExcel(Carbon::parse('2026-11-24 10:00:00')), $mapped45s[2]);
-        $this->assertEquals(Date::dateTimeToExcel(Carbon::parse('2026-11-24 10:00:45')), $mapped45s[3]);
-        $this->assertSame(0.75, $mapped45s[4]);
+        $this->assertEquals(Date::dateTimeToExcel(Carbon::parse('2026-11-24 10:00:00')), $mapped45s[6]);
+        $this->assertEquals(Date::dateTimeToExcel(Carbon::parse('2026-11-24 10:00:45')), $mapped45s[7]);
+        $this->assertSame(0.75, $mapped45s[8]);
     }
 
     /**
@@ -292,17 +295,24 @@ class Batch3ReworkExportAndFilterTest extends TestCase
         $highestRow = $sheet->getHighestRow();
         $this->assertGreaterThanOrEqual(6, $highestRow);
 
-        // 0. Judul baris 1-2, baris 3-4 kosong, header tabel di baris 5
+        // 0. Judul baris 1-2 (rata kiri, tanpa fill), baris 3-4 kosong, header tabel di baris 5
         $this->assertSame('PT. JATIM AUTOCOMP INDONESIA', $sheet->getCell('A1')->getValue());
         $this->assertStringStartsWith('In-DATA Rework Area ', (string) $sheet->getCell('A2')->getValue());
         $this->assertTrue($sheet->getStyle('A1')->getFont()->getBold());
         $this->assertSame(13.0, (float) $sheet->getStyle('A1')->getFont()->getSize());
+        $this->assertSame('left', $sheet->getStyle('A1')->getAlignment()->getHorizontal());
+        $this->assertSame('none', $sheet->getStyle('A1')->getFill()->getFillType());
         $this->assertTrue($sheet->getStyle('A2')->getFont()->getBold());
         $this->assertSame(11.0, (float) $sheet->getStyle('A2')->getFont()->getSize());
+        $this->assertSame('left', $sheet->getStyle('A2')->getAlignment()->getHorizontal());
+        $this->assertSame('none', $sheet->getStyle('A2')->getFill()->getFillType());
         $this->assertSame('', (string) $sheet->getCell('A3')->getValue());
         $this->assertSame('', (string) $sheet->getCell('A4')->getValue());
-        $this->assertSame('No', $sheet->getCell('A5')->getValue());
-        $this->assertSame('ASSY NO', $sheet->getCell('H5')->getValue());
+        $this->assertSame('CONV', $sheet->getCell('A5')->getValue());
+        $this->assertSame('DATE', $sheet->getCell('B5')->getValue());
+        $this->assertSame('SHIFT', $sheet->getCell('C5')->getValue());
+        $this->assertSame('ASSY NO', $sheet->getCell('D5')->getValue());
+        $this->assertSame('CODE', $sheet->getCell('E5')->getValue());
 
         // 1. Autofilter di baris header 5 sampai baris data terakhir
         $this->assertSame("A5:{$lastCol}{$highestRow}", $sheet->getAutoFilter()->getRange());
@@ -313,22 +323,34 @@ class Batch3ReworkExportAndFilterTest extends TestCase
         // 3. Border tipis di semua sel dari header baris 5 sampai baris data terakhir
         $this->assertSame('thin', $sheet->getStyle('A5')->getBorders()->getTop()->getBorderStyle());
         $this->assertSame('thin', $sheet->getStyle("{$lastCol}{$highestRow}")->getBorders()->getBottom()->getBorderStyle());
+        $this->assertSame('thin', $sheet->getStyle('A6')->getBorders()->getTop()->getBorderStyle());
+        $this->assertSame('thin', $sheet->getStyle('A6')->getBorders()->getRight()->getBorderStyle());
 
-        // 4. Header baris 5: bold, latar abu-abu muda, rata tengah, wrap text
+        // 4. Header baris 5: bold putih, latar hitam (#000000), rata tengah H+V, wrap text, tinggi lebih besar
         $this->assertTrue($sheet->getStyle('A5')->getFont()->getBold());
-        $this->assertSame('E0E0E0', $sheet->getStyle('A5')->getFill()->getStartColor()->getRGB());
+        $this->assertSame('FFFFFF', $sheet->getStyle('A5')->getFont()->getColor()->getRGB());
+        $this->assertSame('000000', $sheet->getStyle('A5')->getFill()->getStartColor()->getRGB());
         $this->assertSame('center', $sheet->getStyle('A5')->getAlignment()->getHorizontal());
+        $this->assertSame('center', $sheet->getStyle('A5')->getAlignment()->getVertical());
         $this->assertTrue($sheet->getStyle('A5')->getAlignment()->getWrapText());
+        $this->assertGreaterThan(20, $sheet->getRowDimension(5)->getRowHeight());
 
-        // 5. Number format Waktu In (C), Waktu Out (D), dan Waktu Rework Menit (E) di baris 6
-        $this->assertSame('dd/mm/yyyy hh:mm:ss', $sheet->getStyle('C6')->getNumberFormat()->getFormatCode());
-        $this->assertSame('dd/mm/yyyy hh:mm:ss', $sheet->getStyle('D6')->getNumberFormat()->getFormatCode());
-        $this->assertSame('0.00', $sheet->getStyle('E6')->getNumberFormat()->getFormatCode());
+        // 4b. Alignment data baris 6: rata tengah, kecuali Nama Sub Defect (O) & Posisi & Detail Rework (V) rata kiri
+        $this->assertSame('center', $sheet->getStyle('A6')->getAlignment()->getHorizontal());
+        $this->assertSame('left', $sheet->getStyle('O6')->getAlignment()->getHorizontal());
+        $this->assertSame('left', $sheet->getStyle('V6')->getAlignment()->getHorizontal());
+
+        // 5. Number format DATE (B), Waktu In (G), Waktu Out (H), dan Waktu Rework Menit (I) di baris 6
+        $this->assertSame('dd-mmm-yyyy', $sheet->getStyle('B6')->getNumberFormat()->getFormatCode());
+        $this->assertSame('dd/mm/yyyy hh:mm:ss', $sheet->getStyle('G6')->getNumberFormat()->getFormatCode());
+        $this->assertSame('dd/mm/yyyy hh:mm:ss', $sheet->getStyle('H6')->getNumberFormat()->getFormatCode());
+        $this->assertSame('0.00', $sheet->getStyle('I6')->getNumberFormat()->getFormatCode());
 
         // Nilai terformat di Excel
-        $this->assertSame('24/11/2026 08:00:00', $sheet->getCell('C6')->getFormattedValue());
-        $this->assertSame('24/11/2026 08:00:45', $sheet->getCell('D6')->getFormattedValue());
-        $this->assertSame('0.75', $sheet->getCell('E6')->getFormattedValue());
+        $this->assertSame('24-Nov-2026', $sheet->getCell('B6')->getFormattedValue());
+        $this->assertSame('24/11/2026 08:00:00', $sheet->getCell('G6')->getFormattedValue());
+        $this->assertSame('24/11/2026 08:00:45', $sheet->getCell('H6')->getFormattedValue());
+        $this->assertSame('0.75', $sheet->getCell('I6')->getFormattedValue());
 
         Storage::delete($tempFile);
     }
@@ -566,9 +588,9 @@ class Batch3ReworkExportAndFilterTest extends TestCase
         $npLamaIdx = array_search('No Nameplate Lama', $headings, true);
         $npBaruIdx = array_search('No Nameplate Baru', $headings, true);
 
-        $this->assertSame(7, $assyIdx);
-        $this->assertSame(8, $npLamaIdx);
-        $this->assertSame(9, $npBaruIdx);
+        $this->assertSame(3, $assyIdx);
+        $this->assertSame(10, $npLamaIdx);
+        $this->assertSame(11, $npBaruIdx);
 
         $mappedA = $export->map($defectA);
         $mappedB = $export->map($defectB);
@@ -628,7 +650,7 @@ class Batch3ReworkExportAndFilterTest extends TestCase
             $exportFiltered->headings()[1][0]
         );
 
-        // 3. Tambah data carline berbeda -> tanpa filter carline menjadi ALL CARLINE, periode min-max (01-Dec sd 03-Dec)
+        // 3. Tambah data carline berbeda -> tanpa filter carline menjadi ALL, periode min-max (01-Dec sd 03-Dec)
         Defect::create([
             'rework_group_id'  => (string) Str::uuid(),
             'user_name'        => 'Operator QA',
@@ -644,8 +666,46 @@ class Batch3ReworkExportAndFilterTest extends TestCase
 
         $exportMixed = new ReworkHistoryExport(new Request());
         $this->assertSame(
-            'In-DATA Rework Area ALL CARLINE Periode 01-Dec-2026 sd 03-Dec-2026',
+            'In-DATA Rework Area ALL Periode 01-Dec-2026 sd 03-Dec-2026',
             $exportMixed->headings()[1][0]
         );
+    }
+
+    /**
+     * 8. Lain-lain dengan jenis_sub_defect terisi (data lama) tampil isinya, jika kosong tampil '-'.
+     */
+    public function test_lain_lain_sub_defect_filled_vs_empty_in_export(): void
+    {
+        $groupId = (string) Str::uuid();
+
+        $emptySub = Defect::create([
+            'rework_group_id'  => $groupId,
+            'user_name'        => 'Operator QA',
+            'waktu'            => Carbon::parse('2026-12-01 08:00:00'),
+            'waktu_in'         => Carbon::parse('2026-12-01 08:00:00'),
+            'status_rework'    => 'OPEN',
+            'jenis_assy'       => 'Final Assy',
+            'jenis_defect'     => 'Lain-lain',
+            'jenis_sub_defect' => null,
+            'quantity'         => 1,
+        ]);
+
+        $filledSub = Defect::create([
+            'rework_group_id'  => $groupId,
+            'user_name'        => 'Operator QA',
+            'waktu'            => Carbon::parse('2026-12-01 08:05:00'),
+            'waktu_in'         => Carbon::parse('2026-12-01 08:05:00'),
+            'status_rework'    => 'OPEN',
+            'jenis_assy'       => 'Final Assy',
+            'jenis_defect'     => 'Lain-lain',
+            'jenis_sub_defect' => 'SUB DEFECT LAMA',
+            'quantity'         => 1,
+        ]);
+
+        $export = new ReworkHistoryExport(new Request());
+        $subIdx = array_search('Nama Sub Defect', $export->tableHeadings(), true);
+
+        $this->assertSame('-', $export->map($emptySub)[$subIdx]);
+        $this->assertSame('SUB DEFECT LAMA', $export->map($filledSub)[$subIdx]);
     }
 }

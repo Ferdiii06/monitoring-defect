@@ -29,19 +29,28 @@ class ReworkHistoryExport implements FromQuery, WithHeadings, WithMapping, Shoul
 
     protected $request;
 
-    protected int $rowNumber = 0;
-
     public function __construct($request)
     {
         $this->request = $request;
     }
 
+    protected function columnLetter(string $heading): string
+    {
+        $index = array_search($heading, $this->tableHeadings(), true);
+        if ($index === false) {
+            throw new \InvalidArgumentException("Unknown export heading: {$heading}");
+        }
+
+        return Coordinate::stringFromColumnIndex($index + 1);
+    }
+
     public function columnFormats(): array
     {
         return [
-            'C' => 'dd/mm/yyyy hh:mm:ss',
-            'D' => 'dd/mm/yyyy hh:mm:ss',
-            'E' => '0.00',
+            $this->columnLetter('DATE')                 => 'dd-mmm-yyyy',
+            $this->columnLetter('Waktu In')             => 'dd/mm/yyyy hh:mm:ss',
+            $this->columnLetter('Waktu Out')            => 'dd/mm/yyyy hh:mm:ss',
+            $this->columnLetter('Waktu Rework (Menit)') => '0.00',
         ];
     }
 
@@ -51,27 +60,40 @@ class ReworkHistoryExport implements FromQuery, WithHeadings, WithMapping, Shoul
         $lastColumn = Coordinate::stringFromColumnIndex(count($tableHeadings));
         $highestRow = max(5, $sheet->getHighestRow());
 
+        $subDefectCol = $this->columnLetter('Nama Sub Defect');
+        $detailCol = $this->columnLetter('Posisi & Detail Rework');
+
         $sheet->mergeCells("A1:{$lastColumn}1");
         $sheet->mergeCells("A2:{$lastColumn}2");
         $sheet->freezePane('A6');
+        $sheet->getRowDimension(5)->setRowHeight(28);
 
-        return [
+        $styles = [
             1 => [
                 'font' => ['bold' => true, 'size' => 13],
+                'alignment' => [
+                    'horizontal' => Alignment::HORIZONTAL_LEFT,
+                ],
             ],
             2 => [
                 'font' => ['bold' => true, 'size' => 11],
+                'alignment' => [
+                    'horizontal' => Alignment::HORIZONTAL_LEFT,
+                ],
             ],
             "A5:{$lastColumn}5" => [
-                'font' => ['bold' => true],
+                'font' => [
+                    'bold'  => true,
+                    'color' => ['rgb' => 'FFFFFF'],
+                ],
                 'alignment' => [
                     'horizontal' => Alignment::HORIZONTAL_CENTER,
-                    'vertical' => Alignment::VERTICAL_CENTER,
-                    'wrapText' => true,
+                    'vertical'   => Alignment::VERTICAL_CENTER,
+                    'wrapText'   => true,
                 ],
                 'fill' => [
-                    'fillType' => Fill::FILL_SOLID,
-                    'startColor' => ['rgb' => 'E0E0E0'],
+                    'fillType'   => Fill::FILL_SOLID,
+                    'startColor' => ['rgb' => '000000'],
                 ],
             ],
             "A5:{$lastColumn}{$highestRow}" => [
@@ -82,6 +104,29 @@ class ReworkHistoryExport implements FromQuery, WithHeadings, WithMapping, Shoul
                 ],
             ],
         ];
+
+        if ($highestRow >= 6) {
+            $styles["A6:{$lastColumn}{$highestRow}"] = [
+                'alignment' => [
+                    'horizontal' => Alignment::HORIZONTAL_CENTER,
+                    'vertical'   => Alignment::VERTICAL_CENTER,
+                ],
+            ];
+            $styles["{$subDefectCol}6:{$subDefectCol}{$highestRow}"] = [
+                'alignment' => [
+                    'horizontal' => Alignment::HORIZONTAL_LEFT,
+                    'vertical'   => Alignment::VERTICAL_CENTER,
+                ],
+            ];
+            $styles["{$detailCol}6:{$detailCol}{$highestRow}"] = [
+                'alignment' => [
+                    'horizontal' => Alignment::HORIZONTAL_LEFT,
+                    'vertical'   => Alignment::VERTICAL_CENTER,
+                ],
+            ];
+        }
+
+        return $styles;
     }
 
     public function query()
@@ -96,19 +141,19 @@ class ReworkHistoryExport implements FromQuery, WithHeadings, WithMapping, Shoul
     public function tableHeadings(): array
     {
         return [
-            'No',
+            'CONV',
+            'DATE',
+            'SHIFT',
+            'ASSY NO',
+            'CODE',
             'Status Rework',
             'Waktu In',
             'Waktu Out',
             'Waktu Rework (Menit)',
-            'Shift',
             'Operator Rework',
-            'ASSY NO',
             'No Nameplate Lama',
             'No Nameplate Baru',
             'Jenis Mobil',
-            'Konveyor',
-            'Kode Defect',
             'Jenis Defect',
             'Nama Sub Defect',
             'Quantity',
@@ -170,7 +215,7 @@ class ReworkHistoryExport implements FromQuery, WithHeadings, WithMapping, Shoul
             return $carlines->first();
         }
 
-        return 'ALL CARLINE';
+        return 'ALL';
     }
 
     protected function resolvePeriodeLabel(): string
@@ -207,15 +252,13 @@ class ReworkHistoryExport implements FromQuery, WithHeadings, WithMapping, Shoul
 
     public function map($row): array
     {
-        $this->rowNumber++;
-        $no = $this->rowNumber;
-
         $code = $row->subDefectType?->code ?? SubDefectHelper::deriveCode($row->jenis_sub_defect) ?? '-';
         $waktuIn = $row->waktu_in ?? $row->waktu;
         $status = in_array($row->status_rework, ['Selesai', 'CLOSE'], true)
             ? 'CLOSE'
             : ($row->status_rework === 'STOP' ? 'STOP' : 'OPEN');
 
+        $dateVal = $waktuIn ? Date::dateTimeToExcel(Carbon::parse($waktuIn)->startOfDay()) : '-';
         $waktuInVal = $waktuIn ? Date::dateTimeToExcel(Carbon::parse($waktuIn)) : '-';
 
         if (in_array($status, ['OPEN', 'STOP'], true) || !$row->waktu_out) {
@@ -243,24 +286,24 @@ class ReworkHistoryExport implements FromQuery, WithHeadings, WithMapping, Shoul
         $parsedKanban = filled($row->kanban_assy) ? KanbanCodeParser::parseKanban($row->kanban_assy) : null;
         $assyNo = $parsedKanban['assy_number'] ?? (filled($row->kanban_assy) ? $row->kanban_assy : '-');
 
-        $subDefectName = $row->jenis_defect === 'Lain-lain'
-            ? '-'
-            : ($row->jenis_sub_defect ?? '-');
+        $subDefectName = filled($row->jenis_sub_defect)
+            ? $row->jenis_sub_defect
+            : '-';
 
         return [
-            $no,
+            $conveyor,
+            $dateVal,
+            $row->shift ?? '-',
+            $assyNo,
+            $code,
             $status,
             $waktuInVal,
             $waktuOutVal,
             $durasiReworkMenit,
-            $row->shift ?? '-',
             $row->user_name ?? '-',
-            $assyNo,
             KanbanCodeParser::formatNameplateDisplay($row->nameplate_lama),
             KanbanCodeParser::formatNameplateDisplay($row->nameplate_baru),
             $carline,
-            $conveyor,
-            $code,
             $row->jenis_defect ?? '-',
             $subDefectName,
             $row->quantity ?? 1,

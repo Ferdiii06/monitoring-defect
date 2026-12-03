@@ -716,13 +716,13 @@ class AdminReworkHistoryTest extends TestCase
 
         $mapped = $export->map($rows->first());
         $this->assertCount(26, $mapped);
-        $this->assertEquals(1, $mapped[0]); // No (urutan baris)
-        $this->assertEquals('OPEN', $mapped[1]); // Status Rework
-        $this->assertEquals('1A', $mapped[5]); // Shift
-        $this->assertEquals('rework_exp_user', $mapped[6]); // Operator Rework
-        $this->assertEquals('KB-EXPORT-TEST', $mapped[7]); // ASSY NO (fallback raw jika bukan format kanban)
-        $this->assertEquals('NP-EXPORT-TEST', $mapped[8]); // No Nameplate Lama
-        $this->assertEquals('1A', $mapped[12]); // Kode Defect
+        $this->assertEquals('-', $mapped[0]); // CONV
+        $this->assertEquals('1A', $mapped[2]); // SHIFT
+        $this->assertEquals('KB-EXPORT-TEST', $mapped[3]); // ASSY NO (fallback raw jika bukan format kanban)
+        $this->assertEquals('1A', $mapped[4]); // CODE
+        $this->assertEquals('OPEN', $mapped[5]); // Status Rework
+        $this->assertEquals('rework_exp_user', $mapped[9]); // Operator Rework
+        $this->assertEquals('NP-EXPORT-TEST', $mapped[10]); // No Nameplate Lama
         $this->assertEquals('TERMINAL DEFECT', $mapped[13]); // Jenis Defect
         $this->assertEquals('1.A - TERMINAL BENGKOK', $mapped[14]); // Nama Sub Defect
         $this->assertEquals(1, $mapped[15]); // Quantity
