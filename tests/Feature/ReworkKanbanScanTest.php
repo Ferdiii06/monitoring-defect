@@ -323,14 +323,15 @@ class ReworkKanbanScanTest extends TestCase
         ]);
 
         $export = new \App\Exports\ReworkHistoryExport(new \Illuminate\Http\Request(['search' => '8211-VU020.C7.010']));
-        $headings = $export->headings();
+        $headings = $export->tableHeadings();
 
-        $this->assertContains('No Urut Kanban', $headings);
-        $this->assertContains('Status Kanban', $headings);
+        $this->assertNotContains('No Urut Kanban', $headings);
+        $this->assertNotContains('Status Kanban', $headings);
+        $this->assertContains('ASSY NO', $headings);
 
         $mapped = $export->map($defect);
-        $this->assertContains(10, $mapped);
-        $this->assertContains('Conveyor Beda', $mapped);
+        $assyIdx = array_search('ASSY NO', $headings, true);
+        $this->assertSame('8211-VU020', $mapped[$assyIdx]);
     }
 
     public function test_rework_update_recalculates_kanban_serial_and_status(): void

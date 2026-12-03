@@ -699,31 +699,34 @@ class AdminReworkHistoryTest extends TestCase
         $request = new \Illuminate\Http\Request(['search' => 'EXPORT-TEST']);
         $export = new \App\Exports\ReworkHistoryExport($request);
 
-        $headings = $export->headings();
-        $this->assertCount(32, $headings);
-        $this->assertContains('Group ID', $headings);
-        $this->assertContains('Scan Kanban Assy', $headings);
+        $headings = $export->tableHeadings();
+        $this->assertCount(26, $headings);
+        $this->assertContains('ASSY NO', $headings);
         $this->assertContains('Status Rework', $headings);
-        $this->assertContains('Tipe Area', $headings);
+        $this->assertNotContains('Group ID', $headings);
+        $this->assertNotContains('Scan Kanban Assy', $headings);
+        $this->assertNotContains('Tipe Area', $headings);
+        $this->assertNotContains('No Rework', $headings);
+        $this->assertNotContains('Input Susulan', $headings);
+        $this->assertNotContains('No Urut Kanban', $headings);
+        $this->assertNotContains('Status Kanban', $headings);
 
         $rows = $export->query()->get();
         $this->assertCount(1, $rows);
 
         $mapped = $export->map($rows->first());
-        $this->assertEquals(1, $mapped[0]); // No (urutan baris)
-        $this->assertEquals(1, $mapped[1]); // No Rework (urutan harness)
-        $this->assertEquals('OPEN', $mapped[2]); // Status Rework
-        $this->assertEquals('1A', $mapped[7]); // Shift
-        $this->assertEquals('rework_exp_user', $mapped[8]); // Operator Rework
-        $this->assertEquals('KB-EXPORT-TEST', $mapped[9]); // Scan Kanban Assy
-        $this->assertEquals('NP-EXPORT-TEST', $mapped[12]); // No Nameplate Lama
-        $this->assertEquals('1A', $mapped[16]); // Kode Defect
-        $this->assertEquals('TERMINAL DEFECT', $mapped[17]); // Jenis Defect
-        $this->assertEquals('1.A - TERMINAL BENGKOK', $mapped[18]); // Nama Sub Defect
-        $this->assertEquals(1, $mapped[19]); // Quantity
-        $this->assertEquals($reworkArea->name, $mapped[20]); // Area Ditemukan
-        $this->assertEquals('Internal Defect', $mapped[21]); // Tipe Area
-        $this->assertEquals($groupId, $mapped[31]); // Group ID (kolom ke-32)
+        $this->assertCount(26, $mapped);
+        $this->assertEquals('-', $mapped[0]); // CONV
+        $this->assertEquals('1A', $mapped[2]); // SHIFT
+        $this->assertEquals('KB-EXPORT-TEST', $mapped[3]); // ASSY NO (fallback raw jika bukan format kanban)
+        $this->assertEquals('1A', $mapped[4]); // CODE
+        $this->assertEquals('OPEN', $mapped[5]); // Status Rework
+        $this->assertEquals('rework_exp_user', $mapped[9]); // Operator Rework
+        $this->assertEquals('NP-EXPORT-TEST', $mapped[10]); // No Nameplate Lama
+        $this->assertEquals('TERMINAL DEFECT', $mapped[13]); // Jenis Defect
+        $this->assertEquals('1.A - TERMINAL BENGKOK', $mapped[14]); // Nama Sub Defect
+        $this->assertEquals(1, $mapped[15]); // Quantity
+        $this->assertEquals($reworkArea->name, $mapped[16]); // Area Ditemukan
     }
 
     public function test_rework_history_export_dan_view_menampilkan_strip_untuk_tipe_area_pre_assy(): void
@@ -764,13 +767,14 @@ class AdminReworkHistoryTest extends TestCase
             'jenis_sub_defect'    => '1.B - BENT',
         ]);
 
-        // 1. Export Excel: Tipe Area harus '-'
+        // 1. Export Excel: kolom Tipe Area sudah dihapus, Area Ditemukan tetap tampil
         $request = new \Illuminate\Http\Request(['search' => 'KB-PRE-EXP-TEST']);
         $export = new \App\Exports\ReworkHistoryExport($request);
+        $this->assertNotContains('Tipe Area', $export->tableHeadings());
         $rows = $export->query()->get();
         $this->assertCount(1, $rows);
         $mapped = $export->map($rows->first());
-        $this->assertEquals('-', $mapped[21]); // Tipe Area (kolom ke-22, index 21)
+        $this->assertEquals($preArea->name, $mapped[16]); // Area Ditemukan
 
         // 2. View Admin Rework History: Tipe Area harus '-'
         $resView = $this->actingAsAdmin()->get('/admin/rework-history?search=KB-PRE-EXP-TEST');

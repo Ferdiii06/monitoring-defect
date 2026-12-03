@@ -48,36 +48,32 @@ class Batch3ReworkExportAndFilterTest extends TestCase
     }
 
     /**
-     * 1. Header dan urutan 32 kolom persis sesuai spesifikasi.
+     * 1. Header 26 kolom persis sesuai spesifikasi dan struktur 5 baris header (judul, subjudul, 2 kosong, tabel).
      */
-    public function test_rework_export_has_exact_32_columns_in_exact_order(): void
+    public function test_rework_export_has_exact_26_columns_and_custom_header_rows(): void
     {
         $export = new ReworkHistoryExport(new Request());
+        $tableHeadings = $export->tableHeadings();
         $headings = $export->headings();
 
         $expectedHeadings = [
-            'No',
-            'No Rework',
+            'CONV',
+            'DATE',
+            'SHIFT',
+            'ASSY NO',
+            'CODE',
             'Status Rework',
-            'Input Susulan',
             'Waktu In',
             'Waktu Out',
             'Waktu Rework (Menit)',
-            'Shift',
             'Operator Rework',
-            'Scan Kanban Assy',
-            'No Urut Kanban',
-            'Status Kanban',
             'No Nameplate Lama',
             'No Nameplate Baru',
             'Jenis Mobil',
-            'Konveyor',
-            'Kode Defect',
             'Jenis Defect',
             'Nama Sub Defect',
             'Quantity',
             'Area Ditemukan',
-            'Tipe Area',
             'No Defective Tag',
             '4M Change Status',
             'Ujung (#End)',
@@ -87,11 +83,24 @@ class Batch3ReworkExportAndFilterTest extends TestCase
             'F C/W',
             'R C/H',
             'R C/W',
-            'Group ID',
         ];
 
-        $this->assertCount(32, $headings);
-        $this->assertSame($expectedHeadings, $headings);
+        $this->assertCount(26, $tableHeadings);
+        $this->assertSame($expectedHeadings, $tableHeadings);
+        $this->assertSame(['CONV', 'DATE', 'SHIFT', 'ASSY NO', 'CODE'], array_slice($tableHeadings, 0, 5));
+
+        // Kolom No dan 6 kolom yang disembunyikan tidak boleh muncul
+        foreach (['No', 'No Rework', 'Input Susulan', 'No Urut Kanban', 'Status Kanban', 'Tipe Area', 'Group ID'] as $hiddenCol) {
+            $this->assertNotContains($hiddenCol, $tableHeadings);
+        }
+
+        // Struktur 5 baris headings
+        $this->assertCount(5, $headings);
+        $this->assertSame(['PT. JATIM AUTOCOMP INDONESIA'], $headings[0]);
+        $this->assertStringStartsWith('In-DATA Rework Area ', $headings[1][0]);
+        $this->assertSame([''], $headings[2]);
+        $this->assertSame([''], $headings[3]);
+        $this->assertSame($expectedHeadings, $headings[4]);
     }
 
     /**
@@ -156,17 +165,17 @@ class Batch3ReworkExportAndFilterTest extends TestCase
         $mapped2 = $export->map($rows[1]);
         $mapped3 = $export->map($rows[2]);
 
-        // Baris 1: No = 1, No Rework = 1
-        $this->assertEquals(1, $mapped1[0]);
-        $this->assertEquals(1, $mapped1[1]);
+        // Baris 1: Status = OPEN, Jenis Defect = DEFECT 1
+        $this->assertEquals('OPEN', $mapped1[5]);
+        $this->assertEquals('DEFECT 1', $mapped1[13]);
 
-        // Baris 2: No = 2, No Rework = 1 (karena group sama)
-        $this->assertEquals(2, $mapped2[0]);
-        $this->assertEquals(1, $mapped2[1]);
+        // Baris 2: Status = OPEN, Jenis Defect = DEFECT 2 (1 harness dengan 2 defect tetap jadi 2 baris)
+        $this->assertEquals('OPEN', $mapped2[5]);
+        $this->assertEquals('DEFECT 2', $mapped2[13]);
 
-        // Baris 3: No = 3, No Rework = 2 (harness kedua)
-        $this->assertEquals(3, $mapped3[0]);
-        $this->assertEquals(2, $mapped3[1]);
+        // Baris 3: Status = CLOSE, Jenis Defect = DEFECT 3 (harness kedua)
+        $this->assertEquals('CLOSE', $mapped3[5]);
+        $this->assertEquals('DEFECT 3', $mapped3[13]);
     }
 
     /**
@@ -224,23 +233,25 @@ class Batch3ReworkExportAndFilterTest extends TestCase
 
         $export = new ReworkHistoryExport(new Request());
 
-        // Open: Waktu In tanggal Excel, Waktu Out "-", Durasi "-"
+        // Open: DATE tanggal saja, Waktu In tanggal Excel, Waktu Out "-", Durasi "-"
         $mappedOpen = $export->map($openDefect);
-        $this->assertEquals(Date::dateTimeToExcel(Carbon::parse('2026-11-24 08:15:00')), $mappedOpen[4]);
-        $this->assertSame('-', $mappedOpen[5]); // Waktu Out "-" saat OPEN
-        $this->assertSame('-', $mappedOpen[6]); // Waktu Rework "-" saat OPEN
+        $this->assertEquals(Date::dateTimeToExcel(Carbon::parse('2026-11-24')->startOfDay()), $mappedOpen[1]);
+        $this->assertEquals(Date::dateTimeToExcel(Carbon::parse('2026-11-24 08:15:00')), $mappedOpen[6]);
+        $this->assertSame('-', $mappedOpen[7]); // Waktu Out "-" saat OPEN
+        $this->assertSame('-', $mappedOpen[8]); // Waktu Rework "-" saat OPEN
 
         // Close 35 menit: Waktu In & Out tanggal Excel, Durasi 35.00
         $mappedClose = $export->map($closeDefect);
-        $this->assertEquals(Date::dateTimeToExcel(Carbon::parse('2026-11-24 09:10:00')), $mappedClose[4]);
-        $this->assertEquals(Date::dateTimeToExcel(Carbon::parse('2026-11-24 09:45:00')), $mappedClose[5]);
-        $this->assertEquals(35.0, $mappedClose[6]);
+        $this->assertEquals(Date::dateTimeToExcel(Carbon::parse('2026-11-24')->startOfDay()), $mappedClose[1]);
+        $this->assertEquals(Date::dateTimeToExcel(Carbon::parse('2026-11-24 09:10:00')), $mappedClose[6]);
+        $this->assertEquals(Date::dateTimeToExcel(Carbon::parse('2026-11-24 09:45:00')), $mappedClose[7]);
+        $this->assertEquals(35.0, $mappedClose[8]);
 
         // Close 45 detik: rework 45 detik menghasilkan 0.75
         $mapped45s = $export->map($defect45s);
-        $this->assertEquals(Date::dateTimeToExcel(Carbon::parse('2026-11-24 10:00:00')), $mapped45s[4]);
-        $this->assertEquals(Date::dateTimeToExcel(Carbon::parse('2026-11-24 10:00:45')), $mapped45s[5]);
-        $this->assertSame(0.75, $mapped45s[6]);
+        $this->assertEquals(Date::dateTimeToExcel(Carbon::parse('2026-11-24 10:00:00')), $mapped45s[6]);
+        $this->assertEquals(Date::dateTimeToExcel(Carbon::parse('2026-11-24 10:00:45')), $mapped45s[7]);
+        $this->assertSame(0.75, $mapped45s[8]);
     }
 
     /**
@@ -276,39 +287,70 @@ class Batch3ReworkExportAndFilterTest extends TestCase
         $spreadsheet = IOFactory::load($path);
         $sheet = $spreadsheet->getActiveSheet();
 
-        $headings = $export->headings();
-        $this->assertCount(32, $headings);
-        $lastCol = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex(count($headings));
-        $this->assertSame('AF', $lastCol);
+        $tableHeadings = $export->tableHeadings();
+        $this->assertCount(26, $tableHeadings);
+        $lastCol = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex(count($tableHeadings));
+        $this->assertSame('Z', $lastCol);
 
         $highestRow = $sheet->getHighestRow();
-        $this->assertGreaterThanOrEqual(2, $highestRow);
+        $this->assertGreaterThanOrEqual(6, $highestRow);
 
-        // 1. Autofilter di baris header untuk seluruh kolom (rentang dihitung dari jumlah header)
-        $this->assertSame("A1:{$lastCol}1", $sheet->getAutoFilter()->getRange());
-
-        // 2. Freeze pane di bawah header
-        $this->assertSame('A2', $sheet->getFreezePane());
-
-        // 3. Border tipis di semua sel dari header sampai baris data terakhir
-        $this->assertSame('thin', $sheet->getStyle('A1')->getBorders()->getTop()->getBorderStyle());
-        $this->assertSame('thin', $sheet->getStyle("{$lastCol}{$highestRow}")->getBorders()->getBottom()->getBorderStyle());
-
-        // 4. Header: bold, latar abu-abu muda, rata tengah, wrap text
+        // 0. Judul baris 1-2 (rata kiri, tanpa fill), baris 3-4 kosong, header tabel di baris 5
+        $this->assertSame('PT. JATIM AUTOCOMP INDONESIA', $sheet->getCell('A1')->getValue());
+        $this->assertStringStartsWith('In-DATA Rework Area ', (string) $sheet->getCell('A2')->getValue());
         $this->assertTrue($sheet->getStyle('A1')->getFont()->getBold());
-        $this->assertSame('E0E0E0', $sheet->getStyle('A1')->getFill()->getStartColor()->getRGB());
-        $this->assertSame('center', $sheet->getStyle('A1')->getAlignment()->getHorizontal());
-        $this->assertTrue($sheet->getStyle('A1')->getAlignment()->getWrapText());
+        $this->assertSame(13.0, (float) $sheet->getStyle('A1')->getFont()->getSize());
+        $this->assertSame('left', $sheet->getStyle('A1')->getAlignment()->getHorizontal());
+        $this->assertSame('none', $sheet->getStyle('A1')->getFill()->getFillType());
+        $this->assertTrue($sheet->getStyle('A2')->getFont()->getBold());
+        $this->assertSame(11.0, (float) $sheet->getStyle('A2')->getFont()->getSize());
+        $this->assertSame('left', $sheet->getStyle('A2')->getAlignment()->getHorizontal());
+        $this->assertSame('none', $sheet->getStyle('A2')->getFill()->getFillType());
+        $this->assertSame('', (string) $sheet->getCell('A3')->getValue());
+        $this->assertSame('', (string) $sheet->getCell('A4')->getValue());
+        $this->assertSame('CONV', $sheet->getCell('A5')->getValue());
+        $this->assertSame('DATE', $sheet->getCell('B5')->getValue());
+        $this->assertSame('SHIFT', $sheet->getCell('C5')->getValue());
+        $this->assertSame('ASSY NO', $sheet->getCell('D5')->getValue());
+        $this->assertSame('CODE', $sheet->getCell('E5')->getValue());
 
-        // 5. Number format Waktu In (E), Waktu Out (F), dan Waktu Rework Menit (G)
-        $this->assertSame('dd/mm/yyyy hh:mm:ss', $sheet->getStyle('E2')->getNumberFormat()->getFormatCode());
-        $this->assertSame('dd/mm/yyyy hh:mm:ss', $sheet->getStyle('F2')->getNumberFormat()->getFormatCode());
-        $this->assertSame('0.00', $sheet->getStyle('G2')->getNumberFormat()->getFormatCode());
+        // 1. Autofilter di baris header 5 sampai baris data terakhir
+        $this->assertSame("A5:{$lastCol}{$highestRow}", $sheet->getAutoFilter()->getRange());
+
+        // 2. Freeze pane di bawah header baris 5
+        $this->assertSame('A6', $sheet->getFreezePane());
+
+        // 3. Border tipis di semua sel dari header baris 5 sampai baris data terakhir
+        $this->assertSame('thin', $sheet->getStyle('A5')->getBorders()->getTop()->getBorderStyle());
+        $this->assertSame('thin', $sheet->getStyle("{$lastCol}{$highestRow}")->getBorders()->getBottom()->getBorderStyle());
+        $this->assertSame('thin', $sheet->getStyle('A6')->getBorders()->getTop()->getBorderStyle());
+        $this->assertSame('thin', $sheet->getStyle('A6')->getBorders()->getRight()->getBorderStyle());
+
+        // 4. Header baris 5: bold putih, latar gelap kebiruan (#1F2433), rata tengah H+V, wrap text, tinggi lebih besar
+        $this->assertTrue($sheet->getStyle('A5')->getFont()->getBold());
+        $this->assertSame('FFFFFF', $sheet->getStyle('A5')->getFont()->getColor()->getRGB());
+        $this->assertSame('1F2433', $sheet->getStyle('A5')->getFill()->getStartColor()->getRGB());
+        $this->assertSame('center', $sheet->getStyle('A5')->getAlignment()->getHorizontal());
+        $this->assertSame('center', $sheet->getStyle('A5')->getAlignment()->getVertical());
+        $this->assertTrue($sheet->getStyle('A5')->getAlignment()->getWrapText());
+        $this->assertGreaterThan(20, $sheet->getRowDimension(5)->getRowHeight());
+
+        // 4b. Alignment data baris 6: rata tengah, kecuali Nama Sub Defect (O) & Posisi & Detail Rework (V) rata kiri
+        $this->assertSame('center', $sheet->getStyle('A6')->getAlignment()->getHorizontal());
+        $this->assertSame('left', $sheet->getStyle('O6')->getAlignment()->getHorizontal());
+        $this->assertSame('left', $sheet->getStyle('V6')->getAlignment()->getHorizontal());
+
+        // 5. Number format DATE (B), Waktu In (G), Waktu Out (H), dan Waktu Rework Menit (I) di baris 6
+        $this->assertSame('[$-409]dd-mmm-yyyy', $sheet->getStyle('B6')->getNumberFormat()->getFormatCode());
+        $this->assertSame('dd/mm/yyyy hh:mm:ss', $sheet->getStyle('G6')->getNumberFormat()->getFormatCode());
+        $this->assertSame('dd/mm/yyyy hh:mm:ss', $sheet->getStyle('H6')->getNumberFormat()->getFormatCode());
+        $this->assertSame('0', $sheet->getStyle('I6')->getNumberFormat()->getFormatCode());
 
         // Nilai terformat di Excel
-        $this->assertSame('24/11/2026 08:00:00', $sheet->getCell('E2')->getFormattedValue());
-        $this->assertSame('24/11/2026 08:00:45', $sheet->getCell('F2')->getFormattedValue());
-        $this->assertSame('0.75', $sheet->getCell('G2')->getFormattedValue());
+        $this->assertSame('24-Nov-2026', $sheet->getCell('B6')->getFormattedValue());
+        $this->assertSame('24/11/2026 08:00:00', $sheet->getCell('G6')->getFormattedValue());
+        $this->assertSame('24/11/2026 08:00:45', $sheet->getCell('H6')->getFormattedValue());
+        $this->assertSame('1', $sheet->getCell('I6')->getFormattedValue());
 
         Storage::delete($tempFile);
     }
@@ -485,17 +527,12 @@ class Batch3ReworkExportAndFilterTest extends TestCase
     }
 
     /**
-     * 6. Fallback kanban_status di ReworkHistoryExport:
-     *    - Jika kanban_status NULL tetapi kanban_assy terisi, hitung via evaluateKanban.
-     *    - Tidak menulis ke database.
-     *    - Jika kanban_assy juga kosong/NULL, tampil "-".
-     *    - Jika kanban_status sudah terisi, pakai status yang ada.
+     * 6. ASSY NO hasil parse & Nameplate 4 digit di ReworkHistoryExport (DB tidak berubah, Status Kanban tersembunyi).
      */
-    public function test_kanban_status_fallback_when_null_in_export(): void
+    public function test_assy_no_parsed_and_nameplate_4_digit_in_export(): void
     {
         $group = (string) Str::uuid();
 
-        // Case A: kanban_status NULL, kanban_assy input asal-asalan -> "Format Tidak Dikenal"
         $defectA = Defect::create([
             'rework_group_id'  => $group,
             'user_name'        => 'Operator QA',
@@ -504,30 +541,30 @@ class Batch3ReworkExportAndFilterTest extends TestCase
             'status_rework'    => 'OPEN',
             'kanban_assy'      => 'MANUAL-ASAL-ASALAN',
             'kanban_status'    => null,
-            'nameplate_lama'   => 'NP-01',
+            'nameplate_lama'   => '82111-VU020.261124.0001',
+            'nameplate_baru'   => '24012-7YA1E.261125.0042',
             'jenis_assy'       => 'Final Assy',
             'jenis_defect'     => 'DEFECT A',
             'jenis_sub_defect' => 'SUB A',
             'quantity'         => 1,
         ]);
 
-        // Case B: kanban_status NULL, kanban_assy format valid tetapi tidak di master -> "Tidak Terdaftar"
         $defectB = Defect::create([
             'rework_group_id'  => $group,
             'user_name'        => 'Operator QA',
             'waktu'            => now(),
             'waktu_in'         => now(),
             'status_rework'    => 'OPEN',
-            'kanban_assy'      => '82111-VU020.CA1.010',
+            'kanban_assy'      => '24012-7YA1E.CA1.010',
             'kanban_status'    => null,
             'nameplate_lama'   => 'NP-02',
+            'nameplate_baru'   => null,
             'jenis_assy'       => 'Final Assy',
             'jenis_defect'     => 'DEFECT B',
             'jenis_sub_defect' => 'SUB B',
             'quantity'         => 1,
         ]);
 
-        // Case C: kanban_status NULL, kanban_assy NULL/kosong -> "-"
         $defectC = Defect::create([
             'rework_group_id'  => $group,
             'user_name'        => 'Operator QA',
@@ -536,51 +573,157 @@ class Batch3ReworkExportAndFilterTest extends TestCase
             'status_rework'    => 'OPEN',
             'kanban_assy'      => null,
             'kanban_status'    => null,
-            'nameplate_lama'   => 'NP-03',
+            'nameplate_lama'   => null,
             'jenis_assy'       => 'Final Assy',
             'jenis_defect'     => 'DEFECT C',
             'jenis_sub_defect' => 'SUB C',
             'quantity'         => 1,
         ]);
 
-        // Case D: kanban_status sudah terisi "family_beda" -> "Family Beda"
-        $defectD = Defect::create([
-            'rework_group_id'  => $group,
-            'user_name'        => 'Operator QA',
-            'waktu'            => now(),
-            'waktu_in'         => now(),
-            'status_rework'    => 'OPEN',
-            'kanban_assy'      => 'MANUAL-INPUT',
-            'kanban_status'    => 'family_beda',
-            'nameplate_lama'   => 'NP-04',
-            'jenis_assy'       => 'Final Assy',
-            'jenis_defect'     => 'DEFECT D',
-            'jenis_sub_defect' => 'SUB D',
-            'quantity'         => 1,
-        ]);
-
         $export = new ReworkHistoryExport(new Request());
+        $headings = $export->tableHeadings();
+
+        $this->assertFalse(array_search('Status Kanban', $headings, true));
+        $assyIdx = array_search('ASSY NO', $headings, true);
+        $npLamaIdx = array_search('No Nameplate Lama', $headings, true);
+        $npBaruIdx = array_search('No Nameplate Baru', $headings, true);
+
+        $this->assertSame(3, $assyIdx);
+        $this->assertSame(10, $npLamaIdx);
+        $this->assertSame(11, $npBaruIdx);
 
         $mappedA = $export->map($defectA);
         $mappedB = $export->map($defectB);
         $mappedC = $export->map($defectC);
-        $mappedD = $export->map($defectD);
 
-        // Heading index 11 adalah "Status Kanban" (kolom ke-12)
-        $headings = $export->headings();
-        $statusColIdx = array_search('Status Kanban', $headings, true);
-        $this->assertSame(11, $statusColIdx);
+        // ASSY NO: fallback raw jika bukan format kanban, hasil parse jika format kanban, '-' jika null
+        $this->assertSame('MANUAL-ASAL-ASALAN', $mappedA[$assyIdx]);
+        $this->assertSame('24012-7YA1E', $mappedB[$assyIdx]);
+        $this->assertSame('-', $mappedC[$assyIdx]);
 
-        $this->assertSame('Format Tidak Dikenal', $mappedA[$statusColIdx]);
-        $this->assertSame('Tidak Terdaftar', $mappedB[$statusColIdx]);
-        $this->assertSame('-', $mappedC[$statusColIdx]);
-        $this->assertSame('Family Beda', $mappedD[$statusColIdx]);
+        // Nameplate: 4 digit terakhir untuk format nameplate, fallback raw/dash
+        $this->assertSame('0001', $mappedA[$npLamaIdx]);
+        $this->assertSame('0042', $mappedA[$npBaruIdx]);
+        $this->assertSame('NP-02', $mappedB[$npLamaIdx]);
+        $this->assertSame('-', $mappedB[$npBaruIdx]);
+        $this->assertSame('-', $mappedC[$npLamaIdx]);
 
-        // Pastikan tidak menulis perubahan ke database
+        // Nilai DB tidak berubah
         $defectA->refresh();
+        $this->assertSame('82111-VU020.261124.0001', $defectA->nameplate_lama);
+        $this->assertSame('24012-7YA1E.261125.0042', $defectA->nameplate_baru);
         $this->assertNull($defectA->kanban_status);
+    }
 
-        $defectB->refresh();
-        $this->assertNull($defectB->kanban_status);
+    /**
+     * 7. Baris 2 subtitle: variasi carline (filter, satu carline, campur) dan periode (dengan dan tanpa filter).
+     */
+    public function test_subtitle_carline_and_periode_variations(): void
+    {
+        Defect::create([
+            'rework_group_id'  => (string) Str::uuid(),
+            'user_name'        => 'Operator QA',
+            'waktu'            => Carbon::parse('2026-12-01 08:00:00'),
+            'waktu_in'         => Carbon::parse('2026-12-01 08:00:00'),
+            'status_rework'    => 'OPEN',
+            'jenis_assy'       => 'Final Assy',
+            'jenis_mobil'      => 'NISSAN',
+            'jenis_defect'     => 'DEFECT 1',
+            'jenis_sub_defect' => 'SUB 1',
+            'quantity'         => 1,
+        ]);
+
+        // 1. Tanpa filter, 1 carline -> pakai carline data & min-max tanggal data
+        $exportSingle = new ReworkHistoryExport(new Request());
+        $this->assertSame(
+            'In-DATA Rework Area NISSAN Periode 01-Dec-2026 sd 01-Dec-2026',
+            $exportSingle->headings()[1][0]
+        );
+
+        // 2. Dengan filter carline & date_range -> pakai nilai filter
+        $exportFiltered = new ReworkHistoryExport(new Request([
+            'carline'    => 'nissan',
+            'date_range' => '2026-12-01 to 2026-12-02',
+        ]));
+        $this->assertSame(
+            'In-DATA Rework Area NISSAN Periode 01-Dec-2026 sd 02-Dec-2026',
+            $exportFiltered->headings()[1][0]
+        );
+
+        // 3. Tambah data carline berbeda -> tanpa filter carline menjadi ALL, periode min-max (01-Dec sd 03-Dec)
+        Defect::create([
+            'rework_group_id'  => (string) Str::uuid(),
+            'user_name'        => 'Operator QA',
+            'waktu'            => Carbon::parse('2026-12-03 10:00:00'),
+            'waktu_in'         => Carbon::parse('2026-12-03 10:00:00'),
+            'status_rework'    => 'OPEN',
+            'jenis_assy'       => 'Final Assy',
+            'jenis_mobil'      => 'TOYOTA',
+            'jenis_defect'     => 'DEFECT 2',
+            'jenis_sub_defect' => 'SUB 2',
+            'quantity'         => 1,
+        ]);
+
+        $exportMixed = new ReworkHistoryExport(new Request());
+        $this->assertSame(
+            'In-DATA Rework Area ALL Periode 01-Dec-2026 sd 03-Dec-2026',
+            $exportMixed->headings()[1][0]
+        );
+
+        // 4. Locale aplikasi / Carbon diset 'id' -> bulan Desember di judul tetap 'Dec', bukan 'Des'
+        $prevAppLocale = app()->getLocale();
+        $prevCarbonLocale = Carbon::getLocale();
+        app()->setLocale('id');
+        Carbon::setLocale('id');
+        try {
+            $exportLocaleId = new ReworkHistoryExport(new Request([
+                'date_range' => '2026-12-01 to 2026-12-31',
+            ]));
+            $this->assertSame(
+                'In-DATA Rework Area ALL Periode 01-Dec-2026 sd 31-Dec-2026',
+                $exportLocaleId->headings()[1][0]
+            );
+        } finally {
+            app()->setLocale($prevAppLocale);
+            Carbon::setLocale($prevCarbonLocale);
+        }
+    }
+
+    /**
+     * 8. Lain-lain dengan jenis_sub_defect terisi (data lama) tampil isinya, jika kosong tampil '-'.
+     */
+    public function test_lain_lain_sub_defect_filled_vs_empty_in_export(): void
+    {
+        $groupId = (string) Str::uuid();
+
+        $emptySub = Defect::create([
+            'rework_group_id'  => $groupId,
+            'user_name'        => 'Operator QA',
+            'waktu'            => Carbon::parse('2026-12-01 08:00:00'),
+            'waktu_in'         => Carbon::parse('2026-12-01 08:00:00'),
+            'status_rework'    => 'OPEN',
+            'jenis_assy'       => 'Final Assy',
+            'jenis_defect'     => 'Lain-lain',
+            'jenis_sub_defect' => null,
+            'quantity'         => 1,
+        ]);
+
+        $filledSub = Defect::create([
+            'rework_group_id'  => $groupId,
+            'user_name'        => 'Operator QA',
+            'waktu'            => Carbon::parse('2026-12-01 08:05:00'),
+            'waktu_in'         => Carbon::parse('2026-12-01 08:05:00'),
+            'status_rework'    => 'OPEN',
+            'jenis_assy'       => 'Final Assy',
+            'jenis_defect'     => 'Lain-lain',
+            'jenis_sub_defect' => 'SUB DEFECT LAMA',
+            'quantity'         => 1,
+        ]);
+
+        $export = new ReworkHistoryExport(new Request());
+        $subIdx = array_search('Nama Sub Defect', $export->tableHeadings(), true);
+
+        $this->assertSame('-', $export->map($emptySub)[$subIdx]);
+        $this->assertSame('SUB DEFECT LAMA', $export->map($filledSub)[$subIdx]);
     }
 }

@@ -221,8 +221,9 @@ class ReworkLainLainTest extends TestCase
         $sheet = IOFactory::load($tmp)->getActiveSheet();
         @unlink($tmp);
 
-        $rowValues = $sheet->rangeToArray('A2:AF2')[0];
-        $this->assertContains('Lain-lain', $rowValues);
+        $rowValues = $sheet->rangeToArray('A6:Z6')[0];
+        $this->assertSame('Lain-lain', $rowValues[13]);
+        $this->assertSame('-', $rowValues[14]);
     }
 
     public function test_normal_defect_still_works_and_keeps_rework_lain_lain_null(): void

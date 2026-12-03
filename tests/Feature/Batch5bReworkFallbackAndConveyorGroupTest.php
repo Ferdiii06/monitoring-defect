@@ -144,21 +144,21 @@ class Batch5bReworkFallbackAndConveyorGroupTest extends TestCase
         $adminRes->assertOk();
         $adminRes->assertSee('rework_null_tester');
 
-        // 3. Export Rework (32 kolom)
+        // 3. Export Rework (26 kolom)
         $export = new ReworkHistoryExport(new Request());
-        $headings = $export->headings();
-        $this->assertCount(32, $headings);
+        $headings = $export->tableHeadings();
+        $this->assertCount(26, $headings);
 
         $mapped = $export->map($defect->fresh(['carline.carType', 'subDefectType']));
-        $this->assertCount(32, $mapped);
+        $this->assertCount(26, $mapped);
 
-        $idxStatusKanban = array_search('Status Kanban', $headings, true);
+        $idxAssyNo = array_search('ASSY NO', $headings, true);
         $idxNpLama = array_search('No Nameplate Lama', $headings, true);
         $idxNpBaru = array_search('No Nameplate Baru', $headings, true);
         $idxJenisMobil = array_search('Jenis Mobil', $headings, true);
         $idxConveyor = array_search('Konveyor', $headings, true);
 
-        $this->assertSame('-', $mapped[$idxStatusKanban]);
+        $this->assertSame('-', $mapped[$idxAssyNo]);
         $this->assertSame('-', $mapped[$idxNpLama]);
         $this->assertSame('-', $mapped[$idxNpBaru]);
         $this->assertSame('-', $mapped[$idxJenisMobil]);
@@ -232,10 +232,10 @@ class Batch5bReworkFallbackAndConveyorGroupTest extends TestCase
         $adminRes->assertSee('Terdaftar');
 
         $export = new ReworkHistoryExport(new Request());
-        $headings = $export->headings();
+        $headings = $export->tableHeadings();
         $mapped = $export->map($defect->fresh(['carline.carType', 'subDefectType']));
 
-        $this->assertSame('Terdaftar', $mapped[array_search('Status Kanban', $headings, true)]);
+        $this->assertSame('82111-VU020', $mapped[array_search('ASSY NO', $headings, true)]);
         $this->assertSame('NP-LAMA-FULL', $mapped[array_search('No Nameplate Lama', $headings, true)]);
         $this->assertSame('NP-BARU-FULL', $mapped[array_search('No Nameplate Baru', $headings, true)]);
         $this->assertSame('VELOZ', $mapped[array_search('Jenis Mobil', $headings, true)]);
