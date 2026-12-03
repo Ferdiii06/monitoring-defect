@@ -75,7 +75,7 @@ class ReworkKanbanScanTest extends TestCase
 
         $reworkArea = AreaDitemukan::create([
             'name'     => 'RWK_AREA',
-            'kategori' => AreaDitemukan::KATEGORI_FINAL_ASSY,
+            'kategori' => AreaDitemukan::KATEGORI_REWORK,
             'tipe'     => AreaDitemukan::TIPE_INTERNAL_DEFECT,
         ]);
 

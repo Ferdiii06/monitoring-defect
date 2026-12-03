@@ -16,25 +16,44 @@ class AreaDitemukanController extends Controller
         $kategori = $request->query('kategori');
 
         $query = AreaDitemukan::orderBy('name');
-        if ($kategori && in_array($kategori, [AreaDitemukan::KATEGORI_FINAL_ASSY, AreaDitemukan::KATEGORI_PRE_ASSY], true)) {
+        if ($kategori && in_array($kategori, [
+            AreaDitemukan::KATEGORI_FINAL_ASSY,
+            AreaDitemukan::KATEGORI_PRE_ASSY,
+            AreaDitemukan::KATEGORI_REWORK,
+        ], true)) {
             $query->where('kategori', $kategori);
         }
 
         $areas = $query->get();
 
-        $defectCounts = Defect::whereNotNull('area_ditemukan')
+        // Hitung data defect non-rework (Final Assy & Pre Assy)
+        $operatorDefectCounts = Defect::whereNull('rework_group_id')
+            ->whereNotNull('area_ditemukan')
             ->where('area_ditemukan', '!=', '')
             ->selectRaw('area_ditemukan, jenis_assy, count(*) as total')
             ->groupBy('area_ditemukan', 'jenis_assy')
             ->get();
 
         $countsMap = [];
-        foreach ($defectCounts as $row) {
+        foreach ($operatorDefectCounts as $row) {
             $countsMap[$row->area_ditemukan . '|' . $row->jenis_assy] = (int) $row->total;
         }
 
+        // Hitung data defect rework (rework_group_id terisi) secara terpisah
+        $reworkDefectCounts = Defect::whereNotNull('rework_group_id')
+            ->whereNotNull('area_ditemukan')
+            ->where('area_ditemukan', '!=', '')
+            ->selectRaw('area_ditemukan, count(*) as total')
+            ->groupBy('area_ditemukan')
+            ->get();
+
+        foreach ($reworkDefectCounts as $row) {
+            $countsMap[$row->area_ditemukan . '|' . AreaDitemukan::KATEGORI_REWORK] = (int) $row->total;
+        }
+
         // Hitung juga data lama Pre Assy yang hanya punya inspect_process_type_id
-        $legacyPreCounts = Defect::where('jenis_assy', AreaDitemukan::KATEGORI_PRE_ASSY)
+        $legacyPreCounts = Defect::whereNull('rework_group_id')
+            ->where('jenis_assy', AreaDitemukan::KATEGORI_PRE_ASSY)
             ->where(function ($q) {
                 $q->whereNull('area_ditemukan')->orWhere('area_ditemukan', '');
             })
@@ -77,10 +96,16 @@ class AreaDitemukanController extends Controller
 
         DB::transaction(function () use ($area, $data, $oldName, $newName, $isRenamed) {
             if ($isRenamed) {
-                // Update defects di kategori yang sama
-                Defect::where('area_ditemukan', $oldName)
-                    ->where('jenis_assy', $area->kategori)
-                    ->update(['area_ditemukan' => $newName]);
+                if ($area->kategori === AreaDitemukan::KATEGORI_REWORK) {
+                    Defect::where('area_ditemukan', $oldName)
+                        ->whereNotNull('rework_group_id')
+                        ->update(['area_ditemukan' => $newName]);
+                } else {
+                    Defect::where('area_ditemukan', $oldName)
+                        ->where('jenis_assy', $area->kategori)
+                        ->whereNull('rework_group_id')
+                        ->update(['area_ditemukan' => $newName]);
+                }
             }
 
             $area->update($data);
@@ -99,6 +124,7 @@ class AreaDitemukanController extends Controller
         $allowedKategori = [
             AreaDitemukan::KATEGORI_FINAL_ASSY,
             AreaDitemukan::KATEGORI_PRE_ASSY,
+            AreaDitemukan::KATEGORI_REWORK,
         ];
 
         $allowedTipe = [
@@ -120,8 +146,8 @@ class AreaDitemukanController extends Controller
         $messages = [
             'name.required' => 'Nama area wajib diisi.',
             'name.max'      => 'Nama area maksimal 255 karakter.',
-            'kategori.in'   => 'Kategori area harus Final Assy atau Pre Assy.',
-            'tipe.required' => 'Tipe area wajib dipilih untuk Final Assy.',
+            'kategori.in'   => 'Kategori area harus Final Assy, Pre Assy, atau Rework.',
+            'tipe.required' => 'Tipe area wajib dipilih untuk Final Assy dan Rework.',
             'tipe.in'       => 'Tipe area yang dipilih tidak valid. Pilih Internal Defect atau Assembly Defect.',
         ];
 
@@ -159,14 +185,22 @@ class AreaDitemukanController extends Controller
     public function destroy(Request $request, $id)
     {
         $area = AreaDitemukan::findOrFail($id);
-        $defectsCount = Defect::where('area_ditemukan', $area->name)
-            ->where('jenis_assy', $area->kategori)
-            ->count();
+        if ($area->kategori === AreaDitemukan::KATEGORI_REWORK) {
+            $defectsCount = Defect::where('area_ditemukan', $area->name)
+                ->whereNotNull('rework_group_id')
+                ->count();
+        } else {
+            $defectsCount = Defect::where('area_ditemukan', $area->name)
+                ->where('jenis_assy', $area->kategori)
+                ->whereNull('rework_group_id')
+                ->count();
+        }
 
         if ($area->kategori === AreaDitemukan::KATEGORI_PRE_ASSY) {
             $legacyProcessIds = InspectProcessType::where('name', $area->name)->pluck('id');
             if ($legacyProcessIds->isNotEmpty()) {
-                $legacyCount = Defect::where('jenis_assy', AreaDitemukan::KATEGORI_PRE_ASSY)
+                $legacyCount = Defect::whereNull('rework_group_id')
+                    ->where('jenis_assy', AreaDitemukan::KATEGORI_PRE_ASSY)
                     ->where(function ($q) {
                         $q->whereNull('area_ditemukan')->orWhere('area_ditemukan', '');
                     })

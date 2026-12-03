@@ -200,16 +200,17 @@
                             $conveyorDisplay = filled($first?->conveyor) ? $first->conveyor : ($first?->carline?->name);
 
                             $areaModel = filled($first?->area_ditemukan)
-                                ? \App\Models\AreaDitemukan::where('name', $first->area_ditemukan)->first()
+                                ? (\App\Models\AreaDitemukan::where('name', $first->area_ditemukan)->where('kategori', \App\Models\AreaDitemukan::KATEGORI_REWORK)->first()
+                                    ?? \App\Models\AreaDitemukan::where('name', $first->area_ditemukan)->first())
                                 : null;
-                            $isFinalAssyArea = $areaModel && $areaModel->kategori === \App\Models\AreaDitemukan::KATEGORI_FINAL_ASSY;
-                            $areaTipe = $isFinalAssyArea ? $areaModel->tipe : null;
+                            $isReworkOrFinalArea = $areaModel && in_array($areaModel->kategori, [\App\Models\AreaDitemukan::KATEGORI_REWORK, \App\Models\AreaDitemukan::KATEGORI_FINAL_ASSY], true);
+                            $areaTipe = $isReworkOrFinalArea ? $areaModel->tipe : null;
                             $badgeTipeLabel = ($areaTipe === \App\Models\AreaDitemukan::TIPE_ASSEMBLY_DEFECT)
                                 ? 'Assembly Defect'
-                                : ($isFinalAssyArea ? 'Internal Defect' : '-');
+                                : ($isReworkOrFinalArea ? 'Internal Defect' : '-');
                             $badgeTipeClass = ($areaTipe === \App\Models\AreaDitemukan::TIPE_ASSEMBLY_DEFECT)
                                 ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                                : ($isFinalAssyArea ? 'bg-blue-50 text-blue-800 border-blue-200' : 'bg-gray-100 text-gray-500 border-gray-200');
+                                : ($isReworkOrFinalArea ? 'bg-blue-50 text-blue-800 border-blue-200' : 'bg-gray-100 text-gray-500 border-gray-200');
                         @endphp
 
                         <tr class="border-b border-gray-100 last:border-b-0 hover:bg-red-50/20 transition-colors odd:bg-white even:bg-gray-50/40">

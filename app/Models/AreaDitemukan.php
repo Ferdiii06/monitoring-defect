@@ -13,12 +13,12 @@ class AreaDitemukan extends Model
     public const TIPE_INTERNAL_DEFECT = 'internal_defect';
     public const TIPE_ASSEMBLY_DEFECT = 'assembly_defect';
 
-    // Kategori Area Ditemukan (Revisi IDRECT Batch 1: hanya milik assy mana)
+    // Kategori Area Ditemukan
     public const KATEGORI_FINAL_ASSY = 'Final Assy';
     public const KATEGORI_PRE_ASSY = 'Pre Assy';
+    public const KATEGORI_REWORK = 'Rework';
 
     // Konstanta legacy (HANYA untuk backward-compatibility replikasi migration lama yang sudah Ran dan legacy tests)
-    public const KATEGORI_REWORK = 'Rework';
     public const TIPE_PRE_ASSY = 'Pre Assy';
     public const TIPE_INSPEKSI = 'inspeksi';
     public const TIPE_ASSEMBLY = 'assembly';
@@ -46,10 +46,12 @@ class AreaDitemukan extends Model
     protected static function booted()
     {
         static::saving(function ($area) {
-            // 1. Normalisasi kategori: hanya Final Assy atau Pre Assy
-            $normKat = strtolower(trim((string)$area->kategori));
+            // 1. Normalisasi kategori: Final Assy, Pre Assy, atau Rework
+            $normKat = strtolower(trim((string) $area->kategori));
             if (in_array($normKat, ['pre assy', 'pre_assy', 'pre-assy'], true)) {
                 $area->kategori = self::KATEGORI_PRE_ASSY;
+            } elseif ($normKat === 'rework') {
+                $area->kategori = self::KATEGORI_REWORK;
             } else {
                 $area->kategori = self::KATEGORI_FINAL_ASSY;
             }
@@ -58,8 +60,8 @@ class AreaDitemukan extends Model
             if ($area->kategori === self::KATEGORI_PRE_ASSY) {
                 $area->tipe = self::TIPE_INTERNAL_DEFECT;
             } else {
-                // Final Assy: wajib salah satu dari assembly_defect atau internal_defect (default internal_defect)
-                $normTipe = strtolower(trim((string)$area->tipe));
+                // Final Assy & Rework: wajib salah satu dari assembly_defect atau internal_defect (default internal_defect)
+                $normTipe = strtolower(trim((string) $area->tipe));
                 if (in_array($normTipe, [self::TIPE_ASSEMBLY_DEFECT, 'assembly'], true)) {
                     $area->tipe = self::TIPE_ASSEMBLY_DEFECT;
                 } else {
@@ -70,53 +72,62 @@ class AreaDitemukan extends Model
     }
 
     /**
-     * Accessor agar $area->kategori selalu mengembalikan Final Assy atau Pre Assy.
+     * Accessor agar $area->kategori selalu mengembalikan Final Assy, Pre Assy, atau Rework.
      */
     public function getKategoriAttribute($value): string
     {
-        $norm = strtolower(trim((string)$value));
+        $norm = strtolower(trim((string) $value));
         if (in_array($norm, ['pre assy', 'pre_assy', 'pre-assy'], true)) {
             return self::KATEGORI_PRE_ASSY;
+        }
+        if ($norm === 'rework') {
+            return self::KATEGORI_REWORK;
         }
         return self::KATEGORI_FINAL_ASSY;
     }
 
     /**
-     * Helper: Daftar nama area bertipe assembly_defect.
+     * Helper: Daftar nama area bertipe assembly_defect (default kategori Final Assy).
      *
      * @return array<int, string>
      */
-    public static function assemblyNames(): array
+    public static function assemblyNames(?string $kategori = self::KATEGORI_FINAL_ASSY): array
     {
-        return static::where('tipe', self::TIPE_ASSEMBLY_DEFECT)
-            ->pluck('name')
-            ->toArray();
+        $query = static::where('tipe', self::TIPE_ASSEMBLY_DEFECT);
+        if ($kategori !== null) {
+            $query->where('kategori', $kategori);
+        }
+
+        return $query->pluck('name')->toArray();
     }
 
     /**
-     * Helper: Daftar nama area bertipe internal_defect.
+     * Helper: Daftar nama area bertipe internal_defect (default kategori Final Assy).
      *
      * @return array<int, string>
      */
-    public static function internalNames(): array
+    public static function internalNames(?string $kategori = self::KATEGORI_FINAL_ASSY): array
     {
-        return static::where('tipe', self::TIPE_INTERNAL_DEFECT)
-            ->pluck('name')
-            ->toArray();
+        $query = static::where('tipe', self::TIPE_INTERNAL_DEFECT);
+        if ($kategori !== null) {
+            $query->where('kategori', $kategori);
+        }
+
+        return $query->pluck('name')->toArray();
     }
 
     /**
-     * Helper statis: Resolve tipe area berdasarkan nama area.
+     * Helper statis: Resolve tipe area berdasarkan nama area dan kategori.
      * Mengembalikan internal_defect jika nama NULL atau tidak ditemukan di DB.
      */
-    public static function resolveTipeByName(?string $name): string
+    public static function resolveTipeByName(?string $name, string $kategori = self::KATEGORI_FINAL_ASSY): string
     {
         if (empty($name)) {
             return self::TIPE_INTERNAL_DEFECT;
         }
 
         $area = static::where('name', trim($name))
-            ->where('kategori', self::KATEGORI_FINAL_ASSY)
+            ->where('kategori', $kategori)
             ->first();
         if ($area && $area->tipe === self::TIPE_ASSEMBLY_DEFECT) {
             return self::TIPE_ASSEMBLY_DEFECT;
@@ -163,6 +174,14 @@ class AreaDitemukan extends Model
     public function scopeFinalAssy($query)
     {
         return $query->where('kategori', self::KATEGORI_FINAL_ASSY);
+    }
+
+    /**
+     * Scope untuk kategori Rework.
+     */
+    public function scopeRework($query)
+    {
+        return $query->where('kategori', self::KATEGORI_REWORK);
     }
 
     /**

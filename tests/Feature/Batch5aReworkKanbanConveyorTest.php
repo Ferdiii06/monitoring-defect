@@ -85,7 +85,10 @@ class Batch5aReworkKanbanConveyorTest extends TestCase
     public function test_assy_tidak_ada_di_master_returns_jenis_mobil_dash_and_saves_scanned_conveyor(): void
     {
         $sub = $this->setupSubDefect();
-        AreaDitemukan::firstOrCreate(['name' => 'RWK'], ['tipe' => AreaDitemukan::TIPE_INTERNAL_DEFECT]);
+        AreaDitemukan::firstOrCreate(
+            ['name' => 'RWK', 'kategori' => AreaDitemukan::KATEGORI_REWORK],
+            ['tipe' => AreaDitemukan::TIPE_INTERNAL_DEFECT]
+        );
 
         $lookupRes = $this->actingAsRework()->getJson(route('rework.lookup_assy', [
             'code' => '82199-UNREG.c7.009',
@@ -120,7 +123,10 @@ class Batch5aReworkKanbanConveyorTest extends TestCase
     public function test_conveyor_beda_saves_scanned_conveyor_uppercase_in_in_and_edit(): void
     {
         $sub = $this->setupSubDefect();
-        AreaDitemukan::firstOrCreate(['name' => 'RWK'], ['tipe' => AreaDitemukan::TIPE_INTERNAL_DEFECT]);
+        AreaDitemukan::firstOrCreate(
+            ['name' => 'RWK', 'kategori' => AreaDitemukan::KATEGORI_REWORK],
+            ['tipe' => AreaDitemukan::TIPE_INTERNAL_DEFECT]
+        );
 
         $carType = CarType::create(['name' => 'CALYA']);
         $carline = Carline::create([
@@ -185,7 +191,10 @@ class Batch5aReworkKanbanConveyorTest extends TestCase
     public function test_validasi_nama_carline_panjang_lolos_di_rework_in_dan_edit(): void
     {
         $sub = $this->setupSubDefect();
-        AreaDitemukan::firstOrCreate(['name' => 'RWK'], ['tipe' => AreaDitemukan::TIPE_INTERNAL_DEFECT]);
+        AreaDitemukan::firstOrCreate(
+            ['name' => 'RWK', 'kategori' => AreaDitemukan::KATEGORI_REWORK],
+            ['tipe' => AreaDitemukan::TIPE_INTERNAL_DEFECT]
+        );
 
         $longConveyor = '909W-AT11.HEV LHD';
 

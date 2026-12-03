@@ -571,15 +571,16 @@
                                         </div>
                                         @if(filled($first->area_ditemukan))
                                             @php
-                                                $areaModel = \App\Models\AreaDitemukan::where('name', $first->area_ditemukan)->where('kategori', \App\Models\AreaDitemukan::KATEGORI_FINAL_ASSY)->first();
-                                                $isFinalAssyArea = $areaModel && $areaModel->kategori === \App\Models\AreaDitemukan::KATEGORI_FINAL_ASSY;
-                                                $areaTipe = $isFinalAssyArea ? $areaModel->tipe : null;
+                                                $areaModel = \App\Models\AreaDitemukan::where('name', $first->area_ditemukan)->where('kategori', \App\Models\AreaDitemukan::KATEGORI_REWORK)->first()
+                                                    ?? \App\Models\AreaDitemukan::where('name', $first->area_ditemukan)->where('kategori', \App\Models\AreaDitemukan::KATEGORI_FINAL_ASSY)->first();
+                                                $isReworkOrFinalArea = $areaModel && in_array($areaModel->kategori, [\App\Models\AreaDitemukan::KATEGORI_REWORK, \App\Models\AreaDitemukan::KATEGORI_FINAL_ASSY], true);
+                                                $areaTipe = $isReworkOrFinalArea ? $areaModel->tipe : null;
                                                 $badgeTipeLabel = ($areaTipe === \App\Models\AreaDitemukan::TIPE_ASSEMBLY_DEFECT)
                                                     ? 'Assembly'
-                                                    : ($isFinalAssyArea ? 'Internal' : '-');
+                                                    : ($isReworkOrFinalArea ? 'Internal' : '-');
                                                 $badgeTipeClass = ($areaTipe === \App\Models\AreaDitemukan::TIPE_ASSEMBLY_DEFECT)
                                                     ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                                                    : ($isFinalAssyArea ? 'bg-blue-50 text-blue-800 border-blue-200' : 'bg-gray-100 text-gray-500 border-gray-200');
+                                                    : ($isReworkOrFinalArea ? 'bg-blue-50 text-blue-800 border-blue-200' : 'bg-gray-100 text-gray-500 border-gray-200');
                                             @endphp
                                             <div class="flex items-center gap-1.5 flex-wrap text-[11px] font-semibold text-gray-700 pt-0.5">
                                                 <span class="inline-block bg-gray-100 text-gray-800 text-[10px] font-bold px-2 py-0.5 rounded tracking-wide">

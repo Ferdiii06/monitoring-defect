@@ -34,8 +34,9 @@ class ReworkFormTest extends TestCase
         $sub2 = $this->createFinalAssyDefect('WIRING', '1.B - SHORT CIRCUIT', '1B');
 
         AreaDitemukan::create([
-            'name' => 'RWK',
-            'tipe' => 'rework',
+            'name'     => 'RWK',
+            'kategori' => AreaDitemukan::KATEGORI_REWORK,
+            'tipe'     => AreaDitemukan::TIPE_INTERNAL_DEFECT,
         ]);
 
         $response = $this->withSession([
@@ -94,7 +95,7 @@ class ReworkFormTest extends TestCase
     public function test_in_tanpa_defect_tanpa_kanban_atau_tanpa_np_ditolak(): void
     {
         $sub1 = $this->createFinalAssyDefect('WIRING', '1.A - CROSS CIRCUIT', '1A');
-        $area = AreaDitemukan::firstOrCreate(['name' => 'CK'], ['tipe' => AreaDitemukan::TIPE_INTERNAL_DEFECT]);
+        $area = AreaDitemukan::firstOrCreate(['name' => 'CK', 'kategori' => AreaDitemukan::KATEGORI_REWORK], ['tipe' => AreaDitemukan::TIPE_INTERNAL_DEFECT]);
 
         $session = [
             'logged_in'     => true,
@@ -382,13 +383,13 @@ class ReworkFormTest extends TestCase
 
         $areaAssy = AreaDitemukan::create([
             'name'     => 'AREA_LINE_ASSY',
-            'kategori' => AreaDitemukan::KATEGORI_FINAL_ASSY,
+            'kategori' => AreaDitemukan::KATEGORI_REWORK,
             'tipe'     => AreaDitemukan::TIPE_ASSEMBLY_DEFECT,
         ]);
 
         $areaInt = AreaDitemukan::create([
             'name'     => 'AREA_CHECKER',
-            'kategori' => AreaDitemukan::KATEGORI_FINAL_ASSY,
+            'kategori' => AreaDitemukan::KATEGORI_REWORK,
             'tipe'     => AreaDitemukan::TIPE_INTERNAL_DEFECT,
         ]);
 
@@ -491,8 +492,9 @@ class ReworkFormTest extends TestCase
     public function test_rework_in_dan_update_dengan_seluruh_field_baru_tersimpan_di_database(): void
     {
         $area = AreaDitemukan::create([
-            'name' => 'OFFLINE_AREA',
-            'tipe' => AreaDitemukan::TIPE_INTERNAL_DEFECT,
+            'name'     => 'OFFLINE_AREA',
+            'kategori' => AreaDitemukan::KATEGORI_REWORK,
+            'tipe'     => AreaDitemukan::TIPE_INTERNAL_DEFECT,
         ]);
 
         $sub = $this->createFinalAssyDefect('WIRING', '1.A - CROSS CIRCUIT', '1A');
@@ -568,7 +570,7 @@ class ReworkFormTest extends TestCase
     public function test_simpan_in_dengan_conveyor_dan_carline_tersimpan_di_database(): void
     {
         $sub = $this->createFinalAssyDefect('WIRING', '1.A - CROSS CIRCUIT', '1A');
-        AreaDitemukan::create(['name' => 'RWK', 'tipe' => AreaDitemukan::TIPE_INTERNAL_DEFECT]);
+        AreaDitemukan::create(['name' => 'RWK', 'kategori' => AreaDitemukan::KATEGORI_REWORK, 'tipe' => AreaDitemukan::TIPE_INTERNAL_DEFECT]);
 
         $carType = CarType::create(['name' => 'TOYOTA']);
         $carline = Carline::create([
@@ -604,7 +606,7 @@ class ReworkFormTest extends TestCase
     public function test_validasi_kombinasi_conveyor_dan_carline_tidak_diblokir_di_rework(): void
     {
         $sub = $this->createFinalAssyDefect('WIRING', '1.A - CROSS CIRCUIT', '1A');
-        AreaDitemukan::create(['name' => 'RWK', 'tipe' => AreaDitemukan::TIPE_INTERNAL_DEFECT]);
+        AreaDitemukan::create(['name' => 'RWK', 'kategori' => AreaDitemukan::KATEGORI_REWORK, 'tipe' => AreaDitemukan::TIPE_INTERNAL_DEFECT]);
 
         $toyota = CarType::create(['name' => 'TOYOTA']);
         CarType::create(['name' => 'NISSAN']);
@@ -640,7 +642,7 @@ class ReworkFormTest extends TestCase
     public function test_simpan_in_dengan_conveyor_saja_mengisi_carline_id_dan_jenis_mobil_secara_otomatis(): void
     {
         $sub = $this->createFinalAssyDefect('WIRING', '1.A - CROSS CIRCUIT', '1A');
-        AreaDitemukan::create(['name' => 'RWK', 'tipe' => AreaDitemukan::TIPE_INTERNAL_DEFECT]);
+        AreaDitemukan::create(['name' => 'RWK', 'kategori' => AreaDitemukan::KATEGORI_REWORK, 'tipe' => AreaDitemukan::TIPE_INTERNAL_DEFECT]);
 
         $mazda = CarType::create(['name' => 'MAZDA']);
         $carline = Carline::create([
@@ -669,7 +671,7 @@ class ReworkFormTest extends TestCase
         $this->assertEquals('MAZDA', $defect->jenis_mobil);
     }
 
-    public function test_in_rework_menolak_area_pre_assy(): void
+    public function test_in_rework_menolak_area_pre_assy_dan_final_assy(): void
     {
         $sub = $this->createFinalAssyDefect('WIRING', '1.A - CROSS CIRCUIT', '1A');
         $preArea = AreaDitemukan::create([
@@ -677,8 +679,13 @@ class ReworkFormTest extends TestCase
             'kategori' => AreaDitemukan::KATEGORI_PRE_ASSY,
             'tipe'     => AreaDitemukan::TIPE_INTERNAL_DEFECT,
         ]);
+        $finalArea = AreaDitemukan::create([
+            'name'     => 'AREA_FINAL_ONLY',
+            'kategori' => AreaDitemukan::KATEGORI_FINAL_ASSY,
+            'tipe'     => AreaDitemukan::TIPE_INTERNAL_DEFECT,
+        ]);
 
-        $response = $this->withSession([
+        $responsePre = $this->withSession([
             'logged_in'     => true,
             'user_name'     => 'reworkA',
             'user_role'     => 'Rework',
@@ -690,11 +697,26 @@ class ReworkFormTest extends TestCase
             'sub_defect_ids' => [$sub->id],
         ]);
 
-        $response->assertSessionHasErrors(['area_ditemukan']);
+        $responsePre->assertSessionHasErrors(['area_ditemukan']);
         $this->assertEquals(0, Defect::where('kanban_assy', 'KB-REJECT-PRE')->count());
+
+        $responseFinal = $this->withSession([
+            'logged_in'     => true,
+            'user_name'     => 'reworkA',
+            'user_role'     => 'Rework',
+            'current_shift' => '1A',
+        ])->post(route('rework.store_in'), [
+            'kanban_assy'    => 'KB-REJECT-FINAL',
+            'nameplate'      => 'NP-REJECT-FINAL',
+            'area_ditemukan' => $finalArea->name,
+            'sub_defect_ids' => [$sub->id],
+        ]);
+
+        $responseFinal->assertSessionHasErrors(['area_ditemukan']);
+        $this->assertEquals(0, Defect::where('kanban_assy', 'KB-REJECT-FINAL')->count());
     }
 
-    public function test_dropdown_rework_hanya_memuat_area_final_assy(): void
+    public function test_dropdown_rework_hanya_memuat_area_rework(): void
     {
         AreaDitemukan::create([
             'name'     => 'AREA_PRE_FORBIDDEN',
@@ -703,8 +725,14 @@ class ReworkFormTest extends TestCase
         ]);
 
         AreaDitemukan::create([
-            'name'     => 'AREA_FINAL_ALLOWED',
+            'name'     => 'AREA_FINAL_FORBIDDEN',
             'kategori' => AreaDitemukan::KATEGORI_FINAL_ASSY,
+            'tipe'     => AreaDitemukan::TIPE_INTERNAL_DEFECT,
+        ]);
+
+        AreaDitemukan::create([
+            'name'     => 'AREA_REWORK_ALLOWED',
+            'kategori' => AreaDitemukan::KATEGORI_REWORK,
             'tipe'     => AreaDitemukan::TIPE_INTERNAL_DEFECT,
         ]);
 
@@ -716,7 +744,8 @@ class ReworkFormTest extends TestCase
         ])->get(route('rework.index'));
 
         $response->assertOk();
-        $response->assertSee('AREA_FINAL_ALLOWED');
+        $response->assertSee('AREA_REWORK_ALLOWED');
+        $response->assertDontSee('AREA_FINAL_FORBIDDEN');
         $response->assertDontSee('AREA_PRE_FORBIDDEN');
     }
 

@@ -20,10 +20,10 @@ class ReworkInputSusulanTest extends TestCase
     {
         parent::setUp();
 
-        AreaDitemukan::firstOrCreate([
-            'name' => 'RWK',
-            'tipe' => AreaDitemukan::TIPE_INTERNAL_DEFECT,
-        ]);
+        AreaDitemukan::firstOrCreate(
+            ['name' => 'RWK', 'kategori' => AreaDitemukan::KATEGORI_REWORK],
+            ['tipe' => AreaDitemukan::TIPE_INTERNAL_DEFECT]
+        );
     }
 
     private function createFinalAssyDefect(string $typeName = 'WIRING', string $subName = '1.A - CROSS CIRCUIT', string $code = '1A'): SubDefectType

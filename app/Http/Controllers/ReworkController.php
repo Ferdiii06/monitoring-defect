@@ -70,7 +70,7 @@ class ReworkController extends Controller
             ->orderBy('name')
             ->get();
 
-        $areas = AreaDitemukan::finalAssy()->active()->orderBy('name')->get();
+        $areas = AreaDitemukan::rework()->active()->orderBy('name')->get();
         $carTypes = CarType::with(['carlines' => fn($q) => $q->orderBy('name')])->orderBy('name')->get();
 
         return view('rework.index', compact('paginatedGroups', 'defectsByGroup', 'finalAssySubDefects', 'isAdmin', 'areas', 'carTypes'));
@@ -115,10 +115,10 @@ class ReworkController extends Controller
                 'max:255',
                 function ($attribute, $value, $fail) {
                     $area = AreaDitemukan::where('name', trim((string) $value))
-                        ->where('kategori', AreaDitemukan::KATEGORI_FINAL_ASSY)
+                        ->where('kategori', AreaDitemukan::KATEGORI_REWORK)
                         ->first();
                     if (!$area) {
-                        $fail('Area ditemukan harus merupakan area kategori Final Assy.');
+                        $fail('Area ditemukan harus merupakan area kategori Rework.');
                     } elseif (!$area->is_active) {
                         $fail('Area ditemukan yang dipilih sedang nonaktif.');
                     }
@@ -515,7 +515,7 @@ class ReworkController extends Controller
         })->values();
 
         $returnUrl = $isAdmin ? $this->sanitizeAdminReturnUrl($request->input('return_url')) : null;
-        $areas = AreaDitemukan::finalAssy()->active()->orderBy('name')->get();
+        $areas = AreaDitemukan::rework()->active()->orderBy('name')->get();
         $carTypes = CarType::with(['carlines' => fn($q) => $q->orderBy('name')])->orderBy('name')->get();
 
         return view('rework.edit', compact('defects', 'first', 'groupId', 'finalAssySubDefects', 'currentDefects', 'isAdmin', 'returnUrl', 'areas', 'carTypes'));
@@ -568,10 +568,10 @@ class ReworkController extends Controller
                         return;
                     }
                     $area = AreaDitemukan::where('name', $trimmed)
-                        ->where('kategori', AreaDitemukan::KATEGORI_FINAL_ASSY)
+                        ->where('kategori', AreaDitemukan::KATEGORI_REWORK)
                         ->first();
                     if (!$area) {
-                        $fail('Area ditemukan harus merupakan area kategori Final Assy.');
+                        $fail('Area ditemukan harus merupakan area kategori Rework.');
                     } elseif (!$area->is_active) {
                         $fail('Area ditemukan yang dipilih sedang nonaktif.');
                     }
@@ -619,7 +619,7 @@ class ReworkController extends Controller
         // BATCH 5: Resolusi area rework
         $reworkArea = $request->filled('area_ditemukan')
             ? trim((string) $request->input('area_ditemukan'))
-            : ($first->area_ditemukan ?: AreaDitemukan::finalAssy()->orderBy('id')->value('name'));
+            : ($first->area_ditemukan ?: AreaDitemukan::rework()->active()->orderBy('id')->value('name'));
 
         if (!$reworkArea) {
             return back()->withErrors([

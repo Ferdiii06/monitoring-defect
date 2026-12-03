@@ -103,7 +103,7 @@ class ReworkHistoryController extends Controller
         $selectedArea = (string) $request->input('area', 'all');
 
         $shiftOptions = ['1A', '1B', '2A', '2B'];
-        $areaOptions = AreaDitemukan::orderBy('name')->get();
+        $areaOptions = AreaDitemukan::rework()->orderBy('name')->get();
 
         $query = static::baseQuery($request);
 

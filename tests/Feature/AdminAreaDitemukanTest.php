@@ -153,18 +153,35 @@ class AdminAreaDitemukanTest extends TestCase
         ]);
     }
 
-    public function test_kategori_rework_ditolak_hanya_final_assy_dan_pre_assy(): void
+    public function test_kategori_rework_diterima_dan_kategori_tidak_valid_ditolak(): void
     {
         $response = $this->actingAsAdmin()->post('/master/area-ditemukans', [
-            'name'     => 'AREA_REWORK_REJECT',
-            'kategori' => 'Rework',
-            'tipe'     => AreaDitemukan::TIPE_INTERNAL_DEFECT,
+            'name'     => 'AREA_REWORK_VALID',
+            'kategori' => AreaDitemukan::KATEGORI_REWORK,
+            'tipe'     => AreaDitemukan::TIPE_ASSEMBLY_DEFECT,
         ]);
 
-        $response->assertSessionHasErrors(['kategori']);
-        $this->assertDatabaseMissing('area_ditemukans', [
-            'name' => 'AREA_REWORK_REJECT',
+        $response->assertRedirect(route('admin.master.area_ditemukans.index'));
+        $this->assertDatabaseHas('area_ditemukans', [
+            'name'     => 'AREA_REWORK_VALID',
+            'kategori' => AreaDitemukan::KATEGORI_REWORK,
+            'tipe'     => AreaDitemukan::TIPE_ASSEMBLY_DEFECT,
         ]);
+
+        // Rework tanpa tipe wajib ditolak (sama dengan Final Assy)
+        $resNoTipe = $this->actingAsAdmin()->post('/master/area-ditemukans', [
+            'name'     => 'AREA_REWORK_NO_TIPE',
+            'kategori' => AreaDitemukan::KATEGORI_REWORK,
+        ]);
+        $resNoTipe->assertSessionHasErrors(['tipe']);
+
+        // Kategori tidak dikenal tetap ditolak
+        $resInvalid = $this->actingAsAdmin()->post('/master/area-ditemukans', [
+            'name'     => 'AREA_INVALID_KAT',
+            'kategori' => 'InvalidKategori',
+            'tipe'     => AreaDitemukan::TIPE_INTERNAL_DEFECT,
+        ]);
+        $resInvalid->assertSessionHasErrors(['kategori']);
     }
 
     public function test_pre_assy_selalu_dipaksa_internal_defect(): void

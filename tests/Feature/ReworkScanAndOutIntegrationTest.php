@@ -31,8 +31,7 @@ class ReworkScanAndOutIntegrationTest extends TestCase
             '*' => \Illuminate\Support\Facades\Http::response([], 200),
         ]);
 
-        AreaDitemukan::firstOrCreate(['name' => 'CK'], [
-            'kategori' => AreaDitemukan::KATEGORI_FINAL_ASSY,
+        AreaDitemukan::firstOrCreate(['name' => 'CK', 'kategori' => AreaDitemukan::KATEGORI_REWORK], [
             'tipe'     => AreaDitemukan::TIPE_INTERNAL_DEFECT,
         ]);
     }
@@ -83,7 +82,7 @@ class ReworkScanAndOutIntegrationTest extends TestCase
 
     public function test_in_flow_with_scanned_kanban_when_assy_in_master(): void
     {
-        AreaDitemukan::create(['name' => 'RWK', 'tipe' => 'rework']);
+        AreaDitemukan::create(['name' => 'RWK', 'kategori' => AreaDitemukan::KATEGORI_REWORK, 'tipe' => AreaDitemukan::TIPE_INTERNAL_DEFECT]);
 
         $carType = CarType::create(['name' => 'CALYA']);
         $carline = Carline::create([
@@ -135,7 +134,7 @@ class ReworkScanAndOutIntegrationTest extends TestCase
 
     public function test_in_flow_without_scan_manual_input_still_works(): void
     {
-        AreaDitemukan::firstOrCreate(['name' => 'RWK'], ['tipe' => AreaDitemukan::TIPE_INTERNAL_DEFECT]);
+        AreaDitemukan::firstOrCreate(['name' => 'RWK', 'kategori' => AreaDitemukan::KATEGORI_REWORK], ['tipe' => AreaDitemukan::TIPE_INTERNAL_DEFECT]);
         $carType = CarType::create(['name' => 'SIGRA']);
         $carline = Carline::create([
             'car_type_id' => $carType->id,
@@ -165,7 +164,7 @@ class ReworkScanAndOutIntegrationTest extends TestCase
 
     public function test_in_flow_when_assy_not_in_master(): void
     {
-        AreaDitemukan::firstOrCreate(['name' => 'RWK'], ['tipe' => AreaDitemukan::TIPE_INTERNAL_DEFECT]);
+        AreaDitemukan::firstOrCreate(['name' => 'RWK', 'kategori' => AreaDitemukan::KATEGORI_REWORK], ['tipe' => AreaDitemukan::TIPE_INTERNAL_DEFECT]);
 
         // 1. Endpoint lookup return ditemukan_di_master = false dan conveyor scan
         $lookupRes = $this->actingAsRework()->getJson(route('rework.lookup_assy', [
@@ -201,7 +200,7 @@ class ReworkScanAndOutIntegrationTest extends TestCase
 
     public function test_out_flow_with_new_nameplate_updates_all_defects_in_group(): void
     {
-        AreaDitemukan::create(['name' => 'RWK', 'tipe' => 'rework']);
+        AreaDitemukan::create(['name' => 'RWK', 'kategori' => AreaDitemukan::KATEGORI_REWORK, 'tipe' => AreaDitemukan::TIPE_INTERNAL_DEFECT]);
         $sub1 = $this->createSubDefect('1.A', '1.A - CROSS CIRCUIT');
         $sub2 = $this->createSubDefect('2.A', '2.A - TERMINAL BENT');
 
@@ -249,7 +248,7 @@ class ReworkScanAndOutIntegrationTest extends TestCase
 
     public function test_out_flow_without_new_nameplate_does_not_overwrite_existing_nameplate_baru(): void
     {
-        AreaDitemukan::create(['name' => 'RWK', 'tipe' => 'rework']);
+        AreaDitemukan::create(['name' => 'RWK', 'kategori' => AreaDitemukan::KATEGORI_REWORK, 'tipe' => AreaDitemukan::TIPE_INTERNAL_DEFECT]);
         $sub = $this->createSubDefect();
         $groupId = (string) Str::uuid();
         $user = 'reworkStaff';
@@ -278,7 +277,7 @@ class ReworkScanAndOutIntegrationTest extends TestCase
 
     public function test_rework_views_render_jenis_mobil_label_and_out_np_baru_field(): void
     {
-        AreaDitemukan::create(['name' => 'RWK', 'tipe' => 'rework']);
+        AreaDitemukan::create(['name' => 'RWK', 'kategori' => AreaDitemukan::KATEGORI_REWORK, 'tipe' => AreaDitemukan::TIPE_INTERNAL_DEFECT]);
         $sub = $this->createSubDefect();
         $groupId = (string) Str::uuid();
         $user = 'reworkStaff';
