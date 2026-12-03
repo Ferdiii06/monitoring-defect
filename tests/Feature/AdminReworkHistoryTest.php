@@ -1533,4 +1533,69 @@ class AdminReworkHistoryTest extends TestCase
         $resEdit->assertSee('value="' . $fullNpLama . '"', false);
         $resEdit->assertSee('value="' . $fullNpBaru . '"', false);
     }
+
+    public function test_conveyor_displays_code_only_in_rework_views_and_export_while_edit_keeps_full_value(): void
+    {
+        $area = AreaDitemukan::firstOrCreate(
+            ['name' => 'CK', 'kategori' => AreaDitemukan::KATEGORI_REWORK],
+            ['tipe' => AreaDitemukan::TIPE_INTERNAL_DEFECT, 'is_active' => true]
+        );
+        $defectType = DefectType::create(['name' => 'WIRING', 'type' => 'Final Assy']);
+        $subDefect = SubDefectType::create([
+            'defect_type_id' => $defectType->id,
+            'name'           => '1.A - CROSS CIRCUIT',
+            'code'           => '1A',
+        ]);
+
+        $fullConveyor = '909W-AT11.HEV LHD';
+        $groupId = (string) Str::uuid();
+        $defect = Defect::create([
+            'rework_group_id'    => $groupId,
+            'waktu'              => now(),
+            'waktu_in'           => now(),
+            'status_rework'      => 'OPEN',
+            'kanban_assy'        => 'KB-CONV-CODE',
+            'nameplate_lama'     => 'NP-CONV-CODE',
+            'conveyor'           => $fullConveyor,
+            'jenis_mobil'        => 'NISSAN',
+            'user_name'          => 'rework_conv_user',
+            'shift'              => '1A',
+            'jenis_assy'         => 'Final Assy',
+            'defect_type_id'     => $defectType->id,
+            'sub_defect_type_id' => $subDefect->id,
+            'jenis_defect'       => $defectType->name,
+            'jenis_sub_defect'   => $subDefect->name,
+            'area_ditemukan'     => $area->name,
+            'quantity'           => 1,
+        ]);
+
+        // 1. Export Rework kolom CONV (index 0) menampilkan 'AT11'
+        $export = new \App\Exports\ReworkHistoryExport(new \Illuminate\Http\Request(['search' => 'KB-CONV-CODE']));
+        $mapped = $export->map($defect);
+        $this->assertSame('AT11', $mapped[0]);
+
+        // 2. Riwayat Rework Admin menampilkan 'AT11' dan tidak menampilkan string panjang
+        $resAdmin = $this->actingAsAdmin()->get(route('admin.rework_history.index', ['search' => 'KB-CONV-CODE']));
+        $resAdmin->assertOk();
+        $resAdmin->assertSee('AT11');
+        $resAdmin->assertDontSee($fullConveyor);
+
+        // 3. Kartu riwayat Operator Rework menampilkan 'Conv: AT11'
+        $resOp = $this->withSession([
+            'logged_in'     => true,
+            'user_name'     => 'rework_conv_user',
+            'user_role'     => 'Rework',
+            'current_shift' => '1A',
+        ])->get(route('rework.index'));
+        $resOp->assertOk();
+        $resOp->assertSee('Conv: AT11');
+
+        // 4. Form Edit Rework tetap berisi nilai lengkap di initialConveyor / option
+        $resEdit = $this->actingAsAdmin()->get(route('rework.edit', $groupId));
+        $resEdit->assertOk();
+        $resEdit->assertSee($fullConveyor);
+
+        // 5. Pencarian dengan nilai kanban lengkap tetap menemukan & DB tidak berubah
+        $this->assertSame($fullConveyor, $defect->fresh()->conveyor);
+    }
 }

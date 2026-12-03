@@ -309,4 +309,41 @@ class KanbanCodeParserTest extends TestCase
         $this->assertSame('NP-001', KanbanCodeParser::formatNameplateDisplay(' NP-001 '));
         $this->assertSame('Kanban', KanbanCodeParser::formatNameplateDisplay('Kanban'));
     }
+
+    /**
+     * Test helper tampilan konveyor (kode saja) untuk seluruh pola data di DB.
+     */
+    public function test_format_conveyor_display(): void
+    {
+        // Pola {PREFIX}-{KODE}
+        $this->assertSame('C5', KanbanCodeParser::formatConveyorDisplay('023J-C5'));
+        $this->assertSame('C5D', KanbanCodeParser::formatConveyorDisplay('664W-C5D'));
+        $this->assertSame('C5A', KanbanCodeParser::formatConveyorDisplay('711W TNGA-C5A'));
+        $this->assertSame('C9', KanbanCodeParser::formatConveyorDisplay('953W ENG NO.3-C9'));
+
+        // Pola {PREFIX}-{KODE}.{DESKRIPSI} (titik dan/atau spasi setelah kode)
+        $this->assertSame('AT11', KanbanCodeParser::formatConveyorDisplay('909W-AT11.HEV LHD'));
+        $this->assertSame('AT19', KanbanCodeParser::formatConveyorDisplay('852W-AT19.HEV PHV LHD'));
+        $this->assertSame('AB1', KanbanCodeParser::formatConveyorDisplay('J30A-AB1.INPANEL RHD'));
+        $this->assertSame('AB6', KanbanCodeParser::formatConveyorDisplay('J30A-AB6.EXTEND LHD'));
+        $this->assertSame('12B', KanbanCodeParser::formatConveyorDisplay('J72A-12B.LHD'));
+        $this->assertSame('B1', KanbanCodeParser::formatConveyorDisplay('P33A-B1.CELL'));
+        $this->assertSame('C1', KanbanCodeParser::formatConveyorDisplay('891W/892W-C1.GAS LHD'));
+
+        // Pertahankan huruf besar/kecil apa adanya
+        $this->assertSame('ab1', KanbanCodeParser::formatConveyorDisplay('j30a-ab1.inpanel'));
+        $this->assertSame('ab1', KanbanCodeParser::formatConveyorDisplay('ab1'));
+
+        // Nilai tanpa '-' tampil apa adanya
+        $this->assertSame('664W', KanbanCodeParser::formatConveyorDisplay('664W'));
+        $this->assertSame('852W/853W', KanbanCodeParser::formatConveyorDisplay('852W/853W'));
+        $this->assertSame('Battery Cable', KanbanCodeParser::formatConveyorDisplay('Battery Cable'));
+        $this->assertSame('Toyota Gedung C', KanbanCodeParser::formatConveyorDisplay('Toyota Gedung C'));
+
+        // Kosong / null / '-'
+        $this->assertSame('-', KanbanCodeParser::formatConveyorDisplay(null));
+        $this->assertSame('-', KanbanCodeParser::formatConveyorDisplay(''));
+        $this->assertSame('-', KanbanCodeParser::formatConveyorDisplay('   '));
+        $this->assertSame('-', KanbanCodeParser::formatConveyorDisplay('-'));
+    }
 }

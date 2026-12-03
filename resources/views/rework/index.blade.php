@@ -557,7 +557,8 @@
                                         </span>
                                         @php
                                             $carlineDisplay = filled($first->jenis_mobil) ? $first->jenis_mobil : ($first->carline?->carType?->name ?: $first->carline?->name);
-                                            $conveyorDisplay = filled($first->conveyor) ? $first->conveyor : ($first->carline?->name);
+                                            $conveyorRaw = filled($first->conveyor) ? $first->conveyor : ($first->carline?->name);
+                                            $conveyorDisplay = \App\Support\KanbanCodeParser::formatConveyorDisplay($conveyorRaw);
                                             $effectiveKanbanStatus = $first->kanban_status;
                                             if ($effectiveKanbanStatus === null && filled($first->kanban_assy)) {
                                                 $effectiveKanbanStatus = \App\Support\KanbanCodeParser::evaluateKanban($first->kanban_assy)['kanban_status'] ?? null;

@@ -493,6 +493,30 @@ class KanbanCodeParser
     }
 
     /**
+     * Format nilai konveyor untuk tampilan baca-saja (kode konveyor saja).
+     * Mengambil bagian setelah '-' pertama dan memotong sebelum '.' atau spasi pertama.
+     * Nilai lengkap tetap disimpan di DB dan tidak diubah.
+     */
+    public static function formatConveyorDisplay(?string $raw): string
+    {
+        $trimmed = trim((string) $raw);
+        if ($trimmed === '' || $trimmed === '-') {
+            return '-';
+        }
+
+        $dashPos = strpos($trimmed, '-');
+        if ($dashPos === false) {
+            return $trimmed;
+        }
+
+        $afterDash = substr($trimmed, $dashPos + 1);
+        $stopPos = strcspn($afterDash, '. ');
+        $code = substr($afterDash, 0, $stopPos);
+
+        return $code !== '' ? $code : $trimmed;
+    }
+
+    /**
      * Deteksi dan parse kode: coba kanban lebih dulu, lalu nameplate.
      * Mengembalikan array hasil parsing ditambah key 'type' => 'kanban'|'nameplate'.
      * Jika tidak cocok keduanya, mengembalikan null.

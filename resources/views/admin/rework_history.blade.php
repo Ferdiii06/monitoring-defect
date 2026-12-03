@@ -197,7 +197,8 @@
                             };
 
                             $carlineDisplay = filled($first?->jenis_mobil) ? $first->jenis_mobil : ($first?->carline?->carType?->name ?: $first?->carline?->name);
-                            $conveyorDisplay = filled($first?->conveyor) ? $first->conveyor : ($first?->carline?->name);
+                            $conveyorRaw = filled($first?->conveyor) ? $first->conveyor : ($first?->carline?->name);
+                            $conveyorDisplay = \App\Support\KanbanCodeParser::formatConveyorDisplay($conveyorRaw);
 
                             $areaModel = filled($first?->area_ditemukan)
                                 ? (\App\Models\AreaDitemukan::where('name', $first->area_ditemukan)->where('kategori', \App\Models\AreaDitemukan::KATEGORI_REWORK)->first()

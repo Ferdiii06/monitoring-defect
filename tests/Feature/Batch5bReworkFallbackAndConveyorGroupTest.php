@@ -215,7 +215,7 @@ class Batch5bReworkFallbackAndConveyorGroupTest extends TestCase
         $webRes->assertSee('NP: NP-LAMA-FULL');
         $webRes->assertSee('NP Baru: NP-BARU-FULL');
         $webRes->assertSee('Jenis Mobil: VELOZ');
-        $webRes->assertSee('Conv: 664W-C5');
+        $webRes->assertSee('Conv: C5');
         $webRes->assertSee('Status Kanban: Terdaftar');
 
         $adminRes = $this->withSession([
@@ -228,7 +228,7 @@ class Batch5bReworkFallbackAndConveyorGroupTest extends TestCase
         $adminRes->assertSee('NP-LAMA-FULL');
         $adminRes->assertSee('NP-BARU-FULL');
         $adminRes->assertSee('VELOZ');
-        $adminRes->assertSee('664W-C5');
+        $adminRes->assertSee('C5');
         $adminRes->assertSee('Terdaftar');
 
         $export = new ReworkHistoryExport(new Request());
@@ -239,6 +239,7 @@ class Batch5bReworkFallbackAndConveyorGroupTest extends TestCase
         $this->assertSame('NP-LAMA-FULL', $mapped[array_search('No Nameplate Lama', $headings, true)]);
         $this->assertSame('NP-BARU-FULL', $mapped[array_search('No Nameplate Baru', $headings, true)]);
         $this->assertSame('VELOZ', $mapped[array_search('Jenis Mobil', $headings, true)]);
-        $this->assertSame('664W-C5', $mapped[array_search('Konveyor', $headings, true)]);
+        $this->assertSame('C5', $mapped[array_search('CONV', $headings, true)]);
+        $this->assertSame('664W-C5', $defect->fresh()->conveyor);
     }
 }
