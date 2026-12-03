@@ -381,21 +381,23 @@ class ReworkInputSusulanTest extends TestCase
         ]);
 
         $export = new ReworkHistoryExport(new Request());
-        $headings = $export->headings();
-        $this->assertContains('Input Susulan', $headings);
+        $headings = $export->tableHeadings();
+        $this->assertNotContains('Input Susulan', $headings);
 
         $rows = $export->query()->get();
         $this->assertCount(2, $rows);
 
         $susulanRow = $rows->firstWhere('kanban_assy', 'KB-EXP-SUSULAN');
         $this->assertNotNull($susulanRow);
+        $this->assertTrue((bool) $susulanRow->is_susulan);
         $mappedSusulan = $export->map($susulanRow);
-        $this->assertContains('Ya', $mappedSusulan);
+        $this->assertCount(26, $mappedSusulan);
 
         $liveRow = $rows->firstWhere('kanban_assy', 'KB-EXP-LIVE');
         $this->assertNotNull($liveRow);
+        $this->assertFalse((bool) $liveRow->is_susulan);
         $mappedLive = $export->map($liveRow);
-        $this->assertContains('Tidak', $mappedLive);
+        $this->assertCount(26, $mappedLive);
 
         Carbon::setTestNow();
     }

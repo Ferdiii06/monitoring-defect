@@ -203,7 +203,7 @@ class ReworkStopLanjutTest extends TestCase
         $sheet = IOFactory::load($tmp)->getActiveSheet();
         @unlink($tmp);
 
-        $rowValues = $sheet->rangeToArray('A2:AF2')[0];
+        $rowValues = $sheet->rangeToArray('A6:Z6')[0];
         $this->assertContains('STOP', $rowValues);
 
         // Legacy row without pause still computes normal duration

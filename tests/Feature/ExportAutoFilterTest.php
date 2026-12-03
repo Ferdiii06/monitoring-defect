@@ -103,7 +103,7 @@ class ExportAutoFilterTest extends TestCase
 
         $this->assertExportHasAutoFilter(new FinalAssyExport($req), 2);
         $this->assertExportHasAutoFilter(new PreAssyExport($req), 2);
-        $this->assertExportHasAutoFilter(new ReworkHistoryExport($req), 1);
+        $this->assertExportHasAutoFilter(new ReworkHistoryExport($req), 6, 5);
         $this->assertExportHasAutoFilter(new RecentDefectsExport($req), 3);
         $this->assertExportHasAutoFilter(new LogSystemExport($req), 2);
         $this->assertExportHasAutoFilter(new NameplateSettingsExport(), 3, 2);
