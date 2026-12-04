@@ -24,6 +24,10 @@ trait HasHeaderAutoFilter
                 $lastColumn = Coordinate::stringFromColumnIndex($columnCount);
                 $highestRow = max($headerRow, (int) $sheet->getHighestDataRow());
                 $sheet->setAutoFilter("A{$headerRow}:{$lastColumn}{$highestRow}");
+
+                if (method_exists($this, 'afterExportSheet')) {
+                    $this->afterExportSheet($sheet, $headerRow, $columnCount, $highestRow);
+                }
             },
         ];
     }

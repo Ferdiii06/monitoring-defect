@@ -77,7 +77,6 @@ class FinalAssyExportNameplateTest extends TestCase
         $export = new FinalAssyExport(new Request());
         $headings = $export->headings();
 
-        $this->assertSame('No Nameplate', end($headings));
         $this->assertSame('No Nameplate', $headings[17]);
 
         $this->assertSame('0008', $export->map($withLeadingZeros)[17]);

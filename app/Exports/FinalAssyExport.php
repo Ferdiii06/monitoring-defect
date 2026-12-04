@@ -2,15 +2,18 @@
 
 namespace App\Exports;
 
+use App\Exports\Concerns\HasDefectPhotoDrawings;
 use App\Exports\Concerns\HasHeaderAutoFilter;
 use App\Models\Defect;
 use Maatwebsite\Excel\Concerns\FromQuery;
 use Maatwebsite\Excel\Concerns\Exportable;
 use Maatwebsite\Excel\Concerns\WithColumnFormatting;
 use Maatwebsite\Excel\Concerns\WithCustomValueBinder;
+use Maatwebsite\Excel\Concerns\WithDrawings;
 use Maatwebsite\Excel\Concerns\WithEvents;
 use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithMapping;
+use Maatwebsite\Excel\Concerns\WithStrictNullComparison;
 use Maatwebsite\Excel\Concerns\ShouldAutoSize;
 use Maatwebsite\Excel\Concerns\WithStyles;
 use PhpOffice\PhpSpreadsheet\Cell\Cell;
@@ -20,9 +23,9 @@ use PhpOffice\PhpSpreadsheet\Style\NumberFormat;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 use Carbon\Carbon;
 
-class FinalAssyExport extends DefaultValueBinder implements FromQuery, WithHeadings, WithMapping, ShouldAutoSize, WithStyles, WithColumnFormatting, WithCustomValueBinder, WithEvents
+class FinalAssyExport extends DefaultValueBinder implements FromQuery, WithHeadings, WithMapping, ShouldAutoSize, WithStyles, WithColumnFormatting, WithCustomValueBinder, WithDrawings, WithStrictNullComparison, WithEvents
 {
-    use Exportable, HasHeaderAutoFilter;
+    use Exportable, HasHeaderAutoFilter, HasDefectPhotoDrawings;
 
     protected $request;
 
@@ -60,7 +63,7 @@ class FinalAssyExport extends DefaultValueBinder implements FromQuery, WithHeadi
     {
         $selectedCategory = strtolower((string) $this->request->input('category', 'all'));
 
-        $query = Defect::with(['finalInspectType', 'areaDitemukanRef']);
+        $query = Defect::with(['finalInspectType', 'areaDitemukanRef', 'photos:id,defect_id,thumb_path,sort_order']);
 
         if ($selectedCategory === 'internal') {
             $query->finalAssyInternalDefect();
@@ -133,6 +136,7 @@ class FinalAssyExport extends DefaultValueBinder implements FromQuery, WithHeadi
             'Inspect Quantity',
             'Defect Quantity',
             'No Nameplate',
+            ...$this->photoHeadings(),
         ];
     }
 
@@ -175,6 +179,7 @@ class FinalAssyExport extends DefaultValueBinder implements FromQuery, WithHeadi
             $row->inspect_quantity ?? 0,
             $row->quantity,
             $noNameplate,
+            ...$this->recordRowPhotosAndMap($row),
         ];
     }
 }

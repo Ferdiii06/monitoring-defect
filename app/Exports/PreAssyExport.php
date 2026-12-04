@@ -2,21 +2,24 @@
 
 namespace App\Exports;
 
+use App\Exports\Concerns\HasDefectPhotoDrawings;
 use App\Exports\Concerns\HasHeaderAutoFilter;
 use App\Models\Defect;
 use Maatwebsite\Excel\Concerns\FromQuery;
 use Maatwebsite\Excel\Concerns\Exportable;
+use Maatwebsite\Excel\Concerns\WithDrawings;
 use Maatwebsite\Excel\Concerns\WithEvents;
 use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithMapping;
+use Maatwebsite\Excel\Concerns\WithStrictNullComparison;
 use Maatwebsite\Excel\Concerns\ShouldAutoSize;
 use Maatwebsite\Excel\Concerns\WithStyles;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 use Carbon\Carbon;
 
-class PreAssyExport implements FromQuery, WithHeadings, WithMapping, ShouldAutoSize, WithStyles, WithEvents
+class PreAssyExport implements FromQuery, WithHeadings, WithMapping, ShouldAutoSize, WithStyles, WithDrawings, WithStrictNullComparison, WithEvents
 {
-    use Exportable, HasHeaderAutoFilter;
+    use Exportable, HasHeaderAutoFilter, HasDefectPhotoDrawings;
 
     protected $request;
 
@@ -36,7 +39,7 @@ class PreAssyExport implements FromQuery, WithHeadings, WithMapping, ShouldAutoS
     {
         $selectedCategory = strtolower((string) $this->request->input('category', 'all'));
 
-        $query = Defect::with(['carline', 'inspectProcessType'])->where('jenis_assy', 'Pre Assy');
+        $query = Defect::with(['carline', 'inspectProcessType', 'photos:id,defect_id,thumb_path,sort_order'])->where('jenis_assy', 'Pre Assy');
 
         if ($selectedCategory === 'internal' || $selectedCategory === 'inspektor') {
             $query->preAssyInspektor();
@@ -108,6 +111,7 @@ class PreAssyExport implements FromQuery, WithHeadings, WithMapping, ShouldAutoS
             'No Sequence',
             'Inspect Quantity',
             'Defect Quantity',
+            ...$this->photoHeadings(),
         ];
     }
 
@@ -136,6 +140,7 @@ class PreAssyExport implements FromQuery, WithHeadings, WithMapping, ShouldAutoS
             $row->no_sequence ?? '-',
             $row->inspect_quantity ?? 0,
             $row->quantity,
+            ...$this->recordRowPhotosAndMap($row),
         ];
     }
 }
