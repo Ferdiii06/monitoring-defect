@@ -105,6 +105,7 @@ class PreAssyExport implements FromQuery, WithHeadings, WithMapping, ShouldAutoS
             'Jenis Sub Defect',
             'No Terminal',
             'No Mesin',
+            'No Sequence',
             'Inspect Quantity',
             'Defect Quantity',
         ];
@@ -135,7 +136,8 @@ class PreAssyExport implements FromQuery, WithHeadings, WithMapping, ShouldAutoS
             $row->jenis_defect,
             $row->jenis_sub_defect,
             $row->no_terminal,
-            $row->no_mesin,
+            $row->no_mesin ?? '-',
+            $row->no_sequence ?? '-',
             $row->inspect_quantity ?? 0,
             $row->quantity,
         ];

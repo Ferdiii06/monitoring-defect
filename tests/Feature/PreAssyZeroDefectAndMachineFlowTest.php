@@ -171,7 +171,7 @@ class PreAssyZeroDefectAndMachineFlowTest extends TestCase
         $this->assertEquals('Zero Defect', $saved->jenis_defect);
         $this->assertEquals(0, $saved->quantity);
         $this->assertNull($saved->inspect_process_type_id);
-        $this->assertSame('MSN-Z1', $saved->no_mesin);
+        $this->assertNull($saved->no_mesin);
         $this->assertSame('Operator', $saved->ditemukan_oleh);
         $this->assertSame('Cutting', $saved->area_ditemukan);
         $this->assertEquals($carline->id, $saved->carline_id);
@@ -326,7 +326,7 @@ class PreAssyZeroDefectAndMachineFlowTest extends TestCase
             ['tipe' => AreaDitemukan::TIPE_INTERNAL_DEFECT, 'is_active' => true]
         );
 
-        // 1. Tanpa no_mesin dan ditemukan_oleh pada carline bermesin -> ditolak
+        // 1. Tanpa ditemukan_oleh pada Zero Defect ditolak, sedangkan no_mesin tidak wajib saat Zero Defect
         $resReject = $this->actingAsOperator()->post(route('input_defect.store'), [
             'type'             => 'Pre Assy',
             'carline_id'       => $carline->id,
@@ -338,9 +338,10 @@ class PreAssyZeroDefectAndMachineFlowTest extends TestCase
             'inspect_quantity' => 120,
             'area_ditemukan'   => 'Cutting',
         ]);
-        $resReject->assertSessionHasErrors(['no_mesin', 'ditemukan_oleh']);
+        $resReject->assertSessionHasErrors(['ditemukan_oleh']);
+        $resReject->assertSessionDoesntHaveErrors(['no_mesin']);
 
-        // 2. Dengan no_mesin & ditemukan_oleh -> tersimpan, tampil di laporan Pre Assy, tapi tidak di grafik defect
+        // 2. Dengan ditemukan_oleh -> tersimpan (no_mesin dipaksa null saat Zero Defect), tampil di laporan Pre Assy, tidak di grafik defect
         $this->actingAsOperator()->post(route('input_defect.store'), [
             'type'             => 'Pre Assy',
             'carline_id'       => $carline->id,
@@ -355,6 +356,10 @@ class PreAssyZeroDefectAndMachineFlowTest extends TestCase
             'ditemukan_oleh'   => 'Inspektor',
         ])->assertRedirect(route('operator.home'));
 
+        $savedZero = Defect::latest('id')->firstOrFail();
+        $this->assertNull($savedZero->no_mesin);
+        $this->assertSame('Inspektor', $savedZero->ditemukan_oleh);
+
         $adminRes = $this->withSession([
             'logged_in' => true,
             'user_name' => 'Admin QA',
@@ -362,7 +367,6 @@ class PreAssyZeroDefectAndMachineFlowTest extends TestCase
         ])->get(route('pre_assy.index'));
         $adminRes->assertOk();
         $adminRes->assertSee('Inspektor');
-        $adminRes->assertSee('MSN-Z9');
 
         $chartRes = $this->withSession([
             'logged_in' => true,

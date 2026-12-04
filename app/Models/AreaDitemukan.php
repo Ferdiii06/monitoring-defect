@@ -56,11 +56,11 @@ class AreaDitemukan extends Model
                 $area->kategori = self::KATEGORI_FINAL_ASSY;
             }
 
-            // 2. Pre Assy selalu dipaksa internal_defect (pembagian operator/inspektor lewat ditemukan_oleh)
-            if ($area->kategori === self::KATEGORI_PRE_ASSY) {
+            // 2. Pre Assy dan Rework selalu diset internal_defect (tipe hanya digunakan di Final Assy)
+            if (in_array($area->kategori, [self::KATEGORI_PRE_ASSY, self::KATEGORI_REWORK], true)) {
                 $area->tipe = self::TIPE_INTERNAL_DEFECT;
             } else {
-                // Final Assy & Rework: wajib salah satu dari assembly_defect atau internal_defect (default internal_defect)
+                // Final Assy: wajib salah satu dari assembly_defect atau internal_defect (default internal_defect)
                 $normTipe = strtolower(trim((string) $area->tipe));
                 if (in_array($normTipe, [self::TIPE_ASSEMBLY_DEFECT, 'assembly'], true)) {
                     $area->tipe = self::TIPE_ASSEMBLY_DEFECT;

@@ -449,9 +449,9 @@ class DefectExcelParserService
             }
         }
 
-        // No Mesin (wajib jika carline punya mesin aktif)
+        // No Mesin (wajib jika carline punya mesin aktif & non-Zero Defect)
         $noMesin = null;
-        if ($carline) {
+        if (!$isZeroDefect && $carline) {
             $carlineMachines = $this->machinesByCarline->get($carline->id, collect());
             $hasActiveMachines = $carlineMachines->isNotEmpty();
             $mesinRaw = $this->trimOrNull($assoc['No Mesin']);
@@ -478,7 +478,7 @@ class DefectExcelParserService
             if ($rawQty !== null && $rawQty !== '0') {
                 $ignoredCols[] = 'Jumlah';
             }
-            foreach (['No Sequence', 'No Defective Tag'] as $zCol) {
+            foreach (['No Sequence', 'No Defective Tag', 'No Mesin'] as $zCol) {
                 if ($this->trimOrNull($assoc[$zCol]) !== null) {
                     $ignoredCols[] = $zCol;
                 }
@@ -503,7 +503,7 @@ class DefectExcelParserService
             if ($rawQty !== null && $rawQty !== '0') {
                 $ignoredCols[] = 'Jumlah';
             }
-            foreach (['No Sequence', 'No Defective Tag'] as $zCol) {
+            foreach (['No Sequence', 'No Defective Tag', 'No Mesin'] as $zCol) {
                 if ($this->trimOrNull($assoc[$zCol]) !== null) {
                     $ignoredCols[] = $zCol;
                 }

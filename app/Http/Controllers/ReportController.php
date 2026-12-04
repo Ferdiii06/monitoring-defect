@@ -957,7 +957,7 @@ class ReportController extends Controller
             'job_station'              => 'nullable|string|max:255',
             'keterangan'               => 'nullable|string',
             'no_terminal'              => 'nullable|string|max:255',
-            'no_mesin'                 => ($isPreAssy && $hasActiveMachines) ? 'required|string|max:255' : 'nullable|string|max:255',
+            'no_mesin'                 => ($isPreAssy && !$isZeroDefect && $hasActiveMachines) ? 'required|string|max:255' : 'nullable|string|max:255',
             'nameplate_lama'           => 'nullable|string|max:255',
             'no_defective_tag'         => 'nullable|string|max:255',
             'no_sequence'              => 'nullable|string|max:255',
@@ -1008,7 +1008,7 @@ class ReportController extends Controller
         $areaDitemukan = $areaAndProcess['area_ditemukan'];
         $inspectProcessTypeId = $areaAndProcess['inspect_process_type_id'];
 
-        $noMesin = ($isPreAssy && filled($validated['no_mesin'] ?? null))
+        $noMesin = ($isPreAssy && !$isZeroDefect && filled($validated['no_mesin'] ?? null))
             ? trim((string) $validated['no_mesin'])
             : null;
 
@@ -1208,7 +1208,7 @@ class ReportController extends Controller
         $isOldNoMesinEmpty = empty($defect->no_mesin);
         $isOldDitemukanOlehEmpty = empty($defect->ditemukan_oleh);
 
-        $noMesinRule = ($isPreAssy && $hasActiveMachines && !$isOldNoMesinEmpty)
+        $noMesinRule = ($isPreAssy && !$isZeroDefect && $hasActiveMachines && !$isOldNoMesinEmpty)
             ? 'required|string|max:255'
             : 'nullable|string|max:255';
 
@@ -1282,7 +1282,7 @@ class ReportController extends Controller
         $areaDitemukan = $areaAndProcess['area_ditemukan'];
         $inspectProcessTypeId = $areaAndProcess['inspect_process_type_id'];
 
-        $noMesin = ($isPreAssyRecord && filled($validated['no_mesin'] ?? null))
+        $noMesin = ($isPreAssyRecord && !$isZeroDefect && filled($validated['no_mesin'] ?? null))
             ? trim((string) $validated['no_mesin'])
             : null;
 
@@ -1515,7 +1515,7 @@ class ReportController extends Controller
         $isOldNoMesinEmpty = empty($defect->no_mesin);
         $isOldDitemukanOlehEmpty = empty($defect->ditemukan_oleh);
 
-        $noMesinRule = ($isPreAssy && $hasActiveMachines && !$isOldNoMesinEmpty)
+        $noMesinRule = ($isPreAssy && !$isZeroDefect && $hasActiveMachines && !$isOldNoMesinEmpty)
             ? 'required|string|max:255'
             : 'nullable|string|max:255';
 
@@ -1589,7 +1589,7 @@ class ReportController extends Controller
         $areaDitemukan = $areaAndProcess['area_ditemukan'];
         $inspectProcessTypeId = $areaAndProcess['inspect_process_type_id'];
 
-        $noMesin = ($isPreAssyRecord && filled($validated['no_mesin'] ?? null))
+        $noMesin = ($isPreAssyRecord && !$isZeroDefect && filled($validated['no_mesin'] ?? null))
             ? trim((string) $validated['no_mesin'])
             : null;
 

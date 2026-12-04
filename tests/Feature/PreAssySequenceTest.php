@@ -207,4 +207,37 @@ class PreAssySequenceTest extends TestCase
         $response->assertSee('SEQ: SEQ-777');
         $response->assertSee('NP: NP-888');
     }
+
+    public function test_pre_assy_export_includes_no_mesin_and_no_sequence_when_defect_exists(): void
+    {
+        $carline = Carline::create(['name' => 'PA-EXP-SEQ', 'car_type_id' => null]);
+
+        $defect = Defect::create([
+            'waktu'            => now(),
+            'user_name'        => 'Operator Pre',
+            'shift'            => '1A',
+            'jenis_assy'       => 'Pre Assy',
+            'carline_id'       => $carline->id,
+            'area_ditemukan'   => 'Cutting',
+            'ditemukan_oleh'   => 'Operator',
+            'jenis_defect'     => 'CRIMPING',
+            'jenis_sub_defect' => '1.A - HIGH',
+            'quantity'         => 1,
+            'no_mesin'         => 'MC-EXP-01',
+            'no_sequence'      => 'SEQ-EXP-99',
+        ]);
+
+        $export = new \App\Exports\PreAssyExport(new \Illuminate\Http\Request());
+        $headings = $export->headings();
+
+        $this->assertContains('No Mesin', $headings);
+        $this->assertContains('No Sequence', $headings);
+
+        $mapped = $export->map($defect->fresh('carline'));
+        $mesinIdx = array_search('No Mesin', $headings, true);
+        $seqIdx = array_search('No Sequence', $headings, true);
+
+        $this->assertSame('MC-EXP-01', $mapped[$mesinIdx]);
+        $this->assertSame('SEQ-EXP-99', $mapped[$seqIdx]);
+    }
 }

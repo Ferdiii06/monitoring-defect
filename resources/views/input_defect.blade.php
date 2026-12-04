@@ -129,38 +129,6 @@
                     </select>
                 </div>
 
-                <!-- NO MESIN (Khusus Pre Assy - tepat di bawah CARLINE, tetap tampil saat Zero Defect) -->
-                <template x-if="form.type === 'Pre Assy'">
-                    <div class="space-y-1.5">
-                        <label class="block text-[11px] font-bold text-gray-600 uppercase tracking-wider">
-                            NO MESIN <span x-show="currentPreAssyMachines.length > 0 && !isOldNoMesinEmpty" class="text-brand">*</span>
-                        </label>
-                        <select name="no_mesin" 
-                                x-model="form.no_mesin" 
-                                :disabled="!form.carline_id || currentPreAssyMachines.length === 0"
-                                class="w-full min-h-[48px] bg-white border border-border rounded-xl px-3.5 py-2.5 text-sm font-semibold text-gray-900 focus:outline-none focus:ring-2 focus:ring-brand/20 focus:border-brand cursor-pointer disabled:bg-gray-100 disabled:text-gray-400 disabled:cursor-not-allowed"
-                                :required="form.type === 'Pre Assy' && currentPreAssyMachines.length > 0 && !isOldNoMesinEmpty">
-                            <template x-if="!form.carline_id">
-                                <option value="" disabled selected>Pilih Carline terlebih dahulu...</option>
-                            </template>
-                            <template x-if="form.carline_id && currentPreAssyMachines.length === 0">
-                                <option value="" disabled selected>Belum ada mesin untuk carline ini</option>
-                            </template>
-                            <template x-if="form.carline_id && currentPreAssyMachines.length > 0">
-                                <option value="" :disabled="currentPreAssyMachines.length > 0 && !isOldNoMesinEmpty">Pilih Nomor Mesin...</option>
-                            </template>
-                            <template x-for="m in currentPreAssyMachines" :key="m.id">
-                                <option :value="m.name" x-text="m.name"></option>
-                            </template>
-                            @if(isset($defect) && $defect->no_mesin)
-                                <template x-if="!currentPreAssyMachines.some(m => m.name === '{{ addslashes($defect->no_mesin) }}')">
-                                    <option value="{{ $defect->no_mesin }}">{{ $defect->no_mesin }} (Lama)</option>
-                                </template>
-                            @endif
-                        </select>
-                    </div>
-                </template>
-
                 <!-- AREA PRE ASSY (Selalu tampil untuk Pre Assy) -->
                 <div x-show="form.type === 'Pre Assy'" class="space-y-1.5">
                     <label class="block text-[11px] font-bold text-gray-600 uppercase tracking-wider">AREA <span class="text-brand">*</span></label>
@@ -384,6 +352,36 @@
                         <span class="block text-[10px] font-black text-gray-400 uppercase tracking-widest">Detail Pre Assy</span>
                         
                         <x-form-input label="NO TERMINAL (OPSIONAL)" type="text" name="no_terminal" x-model="form.no_terminal" placeholder="Masukkan Nomor Terminal..." />
+
+                        <!-- NO MESIN (Dropdown Khusus Pre Assy & Ada Defect) -->
+                        <div x-show="form.jenis_defect !== 'Zero Defect'" class="space-y-1.5">
+                            <label class="block text-[11px] font-bold text-gray-600 uppercase tracking-wider">
+                                NO MESIN <span x-show="currentPreAssyMachines.length > 0 && !isOldNoMesinEmpty" class="text-brand">*</span>
+                            </label>
+                            <select name="no_mesin" 
+                                    x-model="form.no_mesin" 
+                                    :disabled="!form.carline_id || currentPreAssyMachines.length === 0 || form.jenis_defect === 'Zero Defect'"
+                                    class="w-full min-h-[48px] bg-white border border-border rounded-xl px-3.5 py-2.5 text-sm font-semibold text-gray-900 focus:outline-none focus:ring-2 focus:ring-brand/20 focus:border-brand cursor-pointer disabled:bg-gray-100 disabled:text-gray-400 disabled:cursor-not-allowed"
+                                    :required="form.type === 'Pre Assy' && form.jenis_defect !== 'Zero Defect' && currentPreAssyMachines.length > 0 && !isOldNoMesinEmpty">
+                                <template x-if="!form.carline_id">
+                                    <option value="" disabled selected>Pilih Carline terlebih dahulu...</option>
+                                </template>
+                                <template x-if="form.carline_id && currentPreAssyMachines.length === 0">
+                                    <option value="" disabled selected>Belum ada mesin untuk carline ini</option>
+                                </template>
+                                <template x-if="form.carline_id && currentPreAssyMachines.length > 0">
+                                    <option value="" :disabled="currentPreAssyMachines.length > 0 && !isOldNoMesinEmpty">Pilih Nomor Mesin...</option>
+                                </template>
+                                <template x-for="m in currentPreAssyMachines" :key="m.id">
+                                    <option :value="m.name" x-text="m.name"></option>
+                                </template>
+                                @if(isset($defect) && $defect->no_mesin)
+                                    <template x-if="!currentPreAssyMachines.some(m => m.name === '{{ addslashes($defect->no_mesin) }}')">
+                                        <option value="{{ $defect->no_mesin }}">{{ $defect->no_mesin }} (Lama)</option>
+                                    </template>
+                                @endif
+                            </select>
+                        </div>
 
                         <div class="space-y-1.5">
                             <label class="block text-[11px] font-bold text-gray-600 uppercase tracking-wider">KETERANGAN (OPSIONAL)</label>
@@ -695,6 +693,7 @@
                     this.form.jumlah = 0;
                     if (this.form.type === 'Pre Assy') {
                         this.form.inspect_process_type_id = '';
+                        this.form.no_mesin = '';
                         this.form.no_sequence = '';
                         this.form.no_defective_tag = '';
                     }
@@ -740,9 +739,11 @@
                     if (!(isZeroDefect && this.isOldDitemukanOlehEmpty) && !this.form.ditemukan_oleh) {
                         return false;
                     }
-                    const hasMachines = this.currentPreAssyMachines && this.currentPreAssyMachines.length > 0;
-                    if (hasMachines && !this.isOldNoMesinEmpty && !this.form.no_mesin) {
-                        return false;
+                    if (!isZeroDefect) {
+                        const hasMachines = this.currentPreAssyMachines && this.currentPreAssyMachines.length > 0;
+                        if (hasMachines && !this.isOldNoMesinEmpty && !this.form.no_mesin) {
+                            return false;
+                        }
                     }
                 } else {
                     return false;
@@ -847,6 +848,7 @@
                     this.form.jumlah = 0;
                     if (this.form.type === 'Pre Assy') {
                         this.form.inspect_process_type_id = '';
+                        this.form.no_mesin = '';
                         this.form.no_sequence = '';
                         this.form.no_defective_tag = '';
                     }

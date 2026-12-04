@@ -199,11 +199,11 @@ class DefectExcelParserTest extends TestCase
                 'carline_id' => $m['k15']->id, 'area_ditemukan' => 'Cutting',
                 'jenis_defect' => 'Zero Defect', 'sub_defect' => '-',
                 'jumlah' => 0, 'inspect_quantity' => 100,
-                'ditemukan_oleh' => 'Inspektor', 'no_mesin' => 'MC-01',
+                'ditemukan_oleh' => 'Inspektor',
             ])->assertSessionHasNoErrors()->assertRedirect();
 
         $formRow = Defect::latest('id')->firstOrFail();
-        $res = $this->parseSinglePreRow(['2026-11-29', '09:10', '1A', 'Budi', 'K15', 'Cutting', 'Zero Defect', '-', 0, 100, '', '', 'Inspektor', '', 'MC-01', '']);
+        $res = $this->parseSinglePreRow(['2026-11-29', '09:10', '1A', 'Budi', 'K15', 'Cutting', 'Zero Defect', '-', 0, 100, '', '', 'Inspektor', '', '', '']);
         $this->assertEmpty($res['errors']);
         $this->assertParity($formRow, $res['rows'][0]['attributes']);
     }
@@ -430,7 +430,7 @@ class DefectExcelParserTest extends TestCase
         $this->assertEmpty($res['errors']);
         $this->assertSame('-', $res['rows'][0]['attributes']['jenis_sub_defect']);
         $this->assertSame(0, $res['rows'][0]['attributes']['quantity']);
-        $this->assertSame('MC-01', $res['rows'][0]['attributes']['no_mesin']);
+        $this->assertNull($res['rows'][0]['attributes']['no_mesin']);
         $this->assertSame('Inspektor', $res['rows'][0]['attributes']['ditemukan_oleh']);
         $this->assertNull($res['rows'][0]['attributes']['no_sequence']);
         $this->assertNull($res['rows'][0]['attributes']['no_defective_tag']);
