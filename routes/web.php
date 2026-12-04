@@ -39,6 +39,11 @@ Route::middleware([\App\Http\Middleware\EnsureUserIsLoggedIn::class])->group(fun
     // Logout route (accessible by any logged in user)
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
+    // Protected defect photo serving (admin: all; operator/user: own defects only)
+    Route::get('/defect-photos/{photo}/{variant}', [\App\Http\Controllers\DefectPhotoController::class, 'show'])
+        ->whereIn('variant', ['thumb', 'full'])
+        ->name('defect_photos.show');
+
     // Protected Operator routes (only accessible by Operators/Users)
     Route::middleware(['operator'])->group(function () {
         Route::get('/home', [\App\Http\Controllers\ReportController::class, 'operatorHome'])->name('operator.home');

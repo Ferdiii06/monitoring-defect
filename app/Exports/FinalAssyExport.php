@@ -6,15 +6,21 @@ use App\Exports\Concerns\HasHeaderAutoFilter;
 use App\Models\Defect;
 use Maatwebsite\Excel\Concerns\FromQuery;
 use Maatwebsite\Excel\Concerns\Exportable;
+use Maatwebsite\Excel\Concerns\WithColumnFormatting;
+use Maatwebsite\Excel\Concerns\WithCustomValueBinder;
 use Maatwebsite\Excel\Concerns\WithEvents;
 use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithMapping;
 use Maatwebsite\Excel\Concerns\ShouldAutoSize;
 use Maatwebsite\Excel\Concerns\WithStyles;
+use PhpOffice\PhpSpreadsheet\Cell\Cell;
+use PhpOffice\PhpSpreadsheet\Cell\DataType;
+use PhpOffice\PhpSpreadsheet\Cell\DefaultValueBinder;
+use PhpOffice\PhpSpreadsheet\Style\NumberFormat;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 use Carbon\Carbon;
 
-class FinalAssyExport implements FromQuery, WithHeadings, WithMapping, ShouldAutoSize, WithStyles, WithEvents
+class FinalAssyExport extends DefaultValueBinder implements FromQuery, WithHeadings, WithMapping, ShouldAutoSize, WithStyles, WithColumnFormatting, WithCustomValueBinder, WithEvents
 {
     use Exportable, HasHeaderAutoFilter;
 
@@ -30,6 +36,24 @@ class FinalAssyExport implements FromQuery, WithHeadings, WithMapping, ShouldAut
         return [
             1 => ['font' => ['bold' => true]],
         ];
+    }
+
+    public function columnFormats(): array
+    {
+        return [
+            'R' => NumberFormat::FORMAT_TEXT,
+        ];
+    }
+
+    public function bindValue(Cell $cell, $value): bool
+    {
+        if ($cell->getColumn() === 'R') {
+            $cell->setValueExplicit((string) ($value ?? '-'), DataType::TYPE_STRING);
+
+            return true;
+        }
+
+        return parent::bindValue($cell, $value);
     }
 
     public function query()
@@ -108,6 +132,7 @@ class FinalAssyExport implements FromQuery, WithHeadings, WithMapping, ShouldAut
             'Job Station',
             'Inspect Quantity',
             'Defect Quantity',
+            'No Nameplate',
         ];
     }
 
@@ -125,6 +150,11 @@ class FinalAssyExport implements FromQuery, WithHeadings, WithMapping, ShouldAut
         } else {
             $tipeAreaCol = $tipeAreaLabel;
         }
+
+        $rawNameplate = trim((string) ($row->nameplate_lama ?? ''));
+        $noNameplate = ($isZeroDefect || $rawNameplate === '' || $rawNameplate === '-')
+            ? '-'
+            : $rawNameplate;
 
         return [
             $row->id,
@@ -144,6 +174,7 @@ class FinalAssyExport implements FromQuery, WithHeadings, WithMapping, ShouldAut
             $row->job_station,
             $row->inspect_quantity ?? 0,
             $row->quantity,
+            $noNameplate,
         ];
     }
 }

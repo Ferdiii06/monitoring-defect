@@ -32,6 +32,13 @@
                 </div>
             @endif
 
+            @if(session('warning'))
+                <div class="bg-amber-50 text-amber-800 border border-amber-200 rounded-2xl p-4 text-xs font-bold flex items-center space-x-2">
+                    <svg class="w-4 h-4 text-amber-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01M5.07 19h13.86c1.54 0 2.5-1.67 1.73-3L13.73 4c-.77-1.33-2.69-1.33-3.46 0L3.34 16c-.77 1.33.19 3 1.73 3z"></path></svg>
+                    <span>{{ session('warning') }}</span>
+                </div>
+            @endif
+
             <!-- Active Shift Pill -->
             <div class="flex items-center justify-between">
                 <span class="inline-flex items-center space-x-1.5 bg-red-50 text-brand border border-red-100 text-xs font-bold px-3 py-1.5 rounded-xl">
@@ -197,6 +204,26 @@
                                         @endif
                                     </div>
                                 @endif
+
+                                @if($defect->photos->isNotEmpty())
+                                    @php
+                                        $opGallery = $defect->photos->map(fn ($p) => [
+                                            'id'        => $p->id,
+                                            'thumb_url' => route('defect_photos.show', ['photo' => $p->id, 'variant' => 'thumb']),
+                                            'full_url'  => route('defect_photos.show', ['photo' => $p->id, 'variant' => 'full']),
+                                        ])->values()->all();
+                                    @endphp
+                                    <div class="pt-2 border-t border-gray-50 flex items-center gap-2">
+                                        @foreach($opGallery as $pIdx => $pItem)
+                                            <button type="button"
+                                                    onclick='window.openDefectPhotoGallery(@json($opGallery), {{ $pIdx }})'
+                                                    class="w-10 h-10 rounded-lg overflow-hidden border border-border bg-gray-50 hover:opacity-90 transition-opacity shrink-0"
+                                                    title="Lihat foto">
+                                                <img src="{{ $pItem['thumb_url'] }}" alt="Foto defect" loading="lazy" class="w-full h-full object-cover">
+                                            </button>
+                                        @endforeach
+                                    </div>
+                                @endif
                             </div>
 
                         </div>
@@ -216,6 +243,8 @@
 
         </div>
     </main>
+
+    <x-defect-photo-modal />
 
     <!-- Modal Konfirmasi Logout -->
     <x-confirm-modal 

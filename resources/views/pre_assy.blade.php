@@ -210,6 +210,7 @@
                                 <th class="text-[11px] font-bold text-gray-400 uppercase tracking-wider py-3 px-4">No Mesin</th>
                                 <th class="text-[11px] font-bold text-gray-400 uppercase tracking-wider py-3 px-4 text-center">Inspect Qty</th>
                                 <th class="text-[11px] font-bold text-gray-400 uppercase tracking-wider py-3 px-4 text-center">Defect Qty</th>
+                                <th class="text-[11px] font-bold text-gray-400 uppercase tracking-wider py-3 px-3 text-center">Foto</th>
                                 <th class="text-[11px] font-bold text-gray-400 uppercase tracking-wider py-3 px-4 text-center pr-3">Aksi</th>
                             </tr>
                         </thead>
@@ -271,6 +272,9 @@
                                     <td class="py-4 text-sm text-brand font-black font-mono tabular-nums text-center px-4">
                                         {{ $record->quantity }}
                                     </td>
+                                    <td class="py-4 text-center px-3">
+                                        <x-defect-photo-cell :photos="$record->photos" />
+                                    </td>
                                     <td class="py-4 text-center px-4 pr-2">
                                         <div class="inline-flex items-center space-x-1.5">
                                             <a href="{{ route('admin.report.edit', ['id' => $record->id, 'return_url' => request()->getRequestUri()]) }}" 
@@ -289,7 +293,7 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="13" class="py-12 text-center text-sm text-gray-400 font-medium">Tidak ada data defect untuk filter terpilih.</td>
+                                    <td colspan="14" class="py-12 text-center text-sm text-gray-400 font-medium">Tidak ada data defect untuk filter terpilih.</td>
                                 </tr>
                             @endforelse
                         </tbody>
@@ -308,6 +312,8 @@
 
         </section>
     </main>
+
+    <x-defect-photo-modal />
 
     <!-- Script Initializations -->
     <script>
@@ -586,7 +592,7 @@
                     if (!tbody) return;
 
                     if (res.data.length === 0) {
-                        tbody.innerHTML = '<tr><td colspan="13" class="py-12 text-center text-sm text-gray-400 font-medium">Tidak ada data defect untuk filter terpilih.</td></tr>';
+                        tbody.innerHTML = '<tr><td colspan="14" class="py-12 text-center text-sm text-gray-400 font-medium">Tidak ada data defect untuk filter terpilih.</td></tr>';
                         return;
                     }
 
@@ -619,6 +625,7 @@
                                 <td class="py-4 text-sm text-gray-900 px-4 font-medium">${escapeHtml(item.no_mesin || '-')}</td>
                                 <td class="py-4 text-sm text-teal-700 font-bold text-center px-4">${escapeHtml(item.inspect_quantity ?? 0)}</td>
                                 <td class="py-4 text-sm text-gray-900 font-bold text-center px-4">${escapeHtml(item.quantity || 0)}</td>
+                                <td class="py-4 text-center px-3">${window.renderDefectPhotoCell ? window.renderDefectPhotoCell(item.photos) : '-'}</td>
                                 <td class="py-4 text-center px-4 pr-2">
                                     <div class="inline-flex items-center space-x-1.5">
                                         <a href="${editHref}" class="inline-flex items-center px-2.5 py-1.5 rounded-lg bg-brand hover:bg-brand-active text-white text-xs font-bold transition-all shadow-xs active:scale-95">Edit</a>

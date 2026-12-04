@@ -19,9 +19,15 @@ use App\Models\DefectType;
 use App\Models\InspectProcessType;
 use App\Models\FinalAssyInspectType;
 use App\Models\AreaDitemukan;
+use App\Models\DefectPhoto;
 use App\Models\PreAssyMachine;
+use App\Models\User;
+use App\Services\DefectPhotoService;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\Support\Collection;
 
 class ReportController extends Controller
@@ -78,7 +84,7 @@ class ReportController extends Controller
         $reworkRecords = collect([]);
 
         // 4. Query data defect utama sesuai category yang dipilih
-        $query = (clone $baseFinalQuery)->with(['finalInspectType', 'areaDitemukanRef']);
+        $query = (clone $baseFinalQuery)->with(['finalInspectType', 'areaDitemukanRef', 'photos:id,defect_id,sort_order']);
 
         if ($selectedCategory === 'internal') {
             $query->finalAssyInternalDefect();
@@ -247,7 +253,7 @@ class ReportController extends Controller
         $totalUnknown = (clone $basePreQuery)->preAssyUnknown()->count();
 
         // 4. Query data defect utama sesuai category yang dipilih
-        $query = (clone $basePreQuery)->operatorInput()->with(['carline', 'inspectProcessType']);
+        $query = (clone $basePreQuery)->operatorInput()->with(['carline', 'inspectProcessType', 'photos:id,defect_id,sort_order']);
 
         if ($selectedCategory === 'internal' || $selectedCategory === 'inspektor') {
             $query->preAssyInspektor();
@@ -698,7 +704,7 @@ class ReportController extends Controller
         }
 
         // 1. Buat Query awal (hanya data defect operator, mengecualikan rework)
-        $query = Defect::operatorInput();
+        $query = Defect::operatorInput()->with(['photos:id,defect_id,sort_order']);
 
         // 2. Ambil parameter filter
         $dateRange = $request->input('date_range');
@@ -968,6 +974,8 @@ class ReportController extends Controller
             'defect_type_id'           => 'nullable|exists:defect_types,id',
             'sub_defect_type_id'       => 'nullable|exists:sub_defect_types,id',
             'ditemukan_oleh'           => $isPreAssy ? 'required|in:Inspektor,Operator' : 'nullable|in:Inspektor,Operator',
+            'photos'                   => 'nullable|array|max:' . DefectPhotoService::MAX_PHOTOS_PER_DEFECT,
+            'photos.*'                 => 'image|mimes:jpg,jpeg,png,webp|max:3072',
         ], [
             'end_number.required'              => 'Nomor End (#) wajib diisi.',
             'area_ditemukan.required'          => $isPreAssy ? 'Area ditemukan Pre Assy wajib dipilih.' : 'Area ditemukan wajib diisi.',
@@ -976,6 +984,10 @@ class ReportController extends Controller
             'ditemukan_oleh.in'                => 'Ditemukan oleh yang dipilih tidak valid.',
             'inspect_process_type_id.required' => 'Area ditemukan Pre Assy wajib dipilih.',
             'no_mesin.required'                => 'Nomor mesin wajib dipilih.',
+            'photos.max'                       => 'Maksimal ' . DefectPhotoService::MAX_PHOTOS_PER_DEFECT . ' foto per defect.',
+            'photos.*.image'                   => 'Setiap file harus berupa gambar yang valid.',
+            'photos.*.mimes'                   => 'Format foto harus JPEG, PNG, atau WebP.',
+            'photos.*.max'                     => 'Ukuran foto maksimal 3 MB per file.',
         ]);
 
         $userName = session('user_name', 'Operator');
@@ -1055,6 +1067,14 @@ class ReportController extends Controller
             'ditemukan_oleh'           => $isPreAssy ? ($validated['ditemukan_oleh'] ?? null) : null,
         ]);
 
+        $failedPhotos = 0;
+        if (!$isZeroDefect) {
+            $uploadedFiles = array_values(array_filter((array) $request->file('photos', [])));
+            if (!empty($uploadedFiles)) {
+                $failedPhotos = $this->storePhotosSafely($defect, $uploadedFiles, $this->resolveCurrentUserId());
+            }
+        }
+
         $lineOrCarline = $isPreAssy ? ($defect->carline?->name ?? '-') : ($validated['jenis_mobil'] . ' (' . ($validated['conveyor'] ?? '-') . ')');
         ActivityLog::create([
             'waktu'        => now(),
@@ -1064,6 +1084,11 @@ class ReportController extends Controller
             'jenis_defect' => $validated['jenis_defect'] ?? null,
             'ip_address'   => $request->ip() ?? '127.0.0.1',
         ]);
+
+        if ($failedPhotos > 0) {
+            return redirect()->route('operator.home')
+                ->with('warning', "Defect tersimpan, tetapi {$failedPhotos} foto gagal diunggah.");
+        }
 
         return redirect()->route('operator.home')->with('success', 'Laporan defect berhasil disimpan!');
     }
@@ -1077,7 +1102,7 @@ class ReportController extends Controller
             return redirect()->route('login');
         }
 
-        $myDefects = Defect::with(['finalInspectType', 'carline', 'inspectProcessType'])
+        $myDefects = Defect::with(['finalInspectType', 'carline', 'inspectProcessType', 'photos:id,defect_id,sort_order'])
             ->where('user_name', session('user_name'))
             ->orderBy('waktu', 'desc')
             ->paginate(10)
@@ -1115,6 +1140,7 @@ class ReportController extends Controller
         $reworkAreas = $finalAreas;
 
         $returnUrl = AdminReturnUrl::sanitize($request->old('return_url', $request->input('return_url')), $request->getBasePath());
+        $defect->load('photos');
 
         return view('input_defect', [
             'type'                  => $defect->jenis_assy,
@@ -1244,6 +1270,10 @@ class ReportController extends Controller
             'sub_defect_type_id'       => 'nullable|exists:sub_defect_types,id',
             'ditemukan_oleh'           => ($isPreAssy && !($isZeroDefect && $isOldDitemukanOlehEmpty)) ? 'required|in:Inspektor,Operator' : 'nullable|in:Inspektor,Operator',
             'pattern'                  => 'nullable|string|max:255',
+            'photos'                   => 'nullable|array|max:' . DefectPhotoService::MAX_PHOTOS_PER_DEFECT,
+            'photos.*'                 => 'image|mimes:jpg,jpeg,png,webp|max:3072',
+            'delete_photo_ids'         => 'nullable|array',
+            'delete_photo_ids.*'       => 'integer',
         ], [
             'end_number.required'              => 'Nomor End (#) wajib diisi.',
             'area_ditemukan.required'          => $isPreAssy ? 'Area ditemukan Pre Assy wajib dipilih.' : 'Area ditemukan wajib diisi.',
@@ -1252,7 +1282,13 @@ class ReportController extends Controller
             'ditemukan_oleh.in'                => 'Ditemukan oleh yang dipilih tidak valid.',
             'inspect_process_type_id.required' => 'Area ditemukan Pre Assy wajib dipilih.',
             'no_mesin.required'                => 'Nomor mesin wajib dipilih.',
+            'photos.max'                       => 'Maksimal ' . DefectPhotoService::MAX_PHOTOS_PER_DEFECT . ' foto per defect.',
+            'photos.*.image'                   => 'Setiap file harus berupa gambar yang valid.',
+            'photos.*.mimes'                   => 'Format foto harus JPEG, PNG, atau WebP.',
+            'photos.*.max'                     => 'Ukuran foto maksimal 3 MB per file.',
         ]);
+
+        $photoPlan = $this->preparePhotoUpdatePlan($request, $defect, $isZeroDefect);
 
         $recordType = $validated['type'] ?? $defectType;
         $isPreAssyRecord = $recordType === 'Pre Assy';
@@ -1327,6 +1363,8 @@ class ReportController extends Controller
             'pattern'                  => $validated['pattern'] ?? null,
         ]);
 
+        $failedPhotos = $this->executePhotoUpdatePlan($defect, $photoPlan);
+
         $lineOrCarline = $isPreAssy ? ($defect->carline?->name ?? $defect->conveyor ?? '-') : (($validated['jenis_mobil'] ?? $defect->jenis_mobil) . ' (' . ($validated['conveyor'] ?? $defect->conveyor ?? '-') . ')');
         ActivityLog::create([
             'waktu'        => now(),
@@ -1341,6 +1379,11 @@ class ReportController extends Controller
             AdminReturnUrl::sanitize($request->input('return_url'), $request->getBasePath()),
             $request->getBasePath()
         );
+
+        if ($failedPhotos > 0) {
+            return redirect()->to($returnUrl ?? route('operator.home'))
+                ->with('warning', "Defect tersimpan, tetapi {$failedPhotos} foto gagal diunggah.");
+        }
 
         return redirect()->to($returnUrl ?? route('operator.home'))->with('success', 'Laporan defect berhasil diperbarui!');
     }
@@ -1429,6 +1472,7 @@ class ReportController extends Controller
         $reworkAreas = $finalAreas;
 
         $returnUrl = AdminReturnUrl::sanitize($request->old('return_url', $request->input('return_url')), $request->getBasePath());
+        $defect->load('photos');
 
         return view('input_defect', [
             'type'                  => $defect->jenis_assy,
@@ -1551,6 +1595,10 @@ class ReportController extends Controller
             'sub_defect_type_id'       => 'nullable|exists:sub_defect_types,id',
             'ditemukan_oleh'           => ($isPreAssy && !($isZeroDefect && $isOldDitemukanOlehEmpty)) ? 'required|in:Inspektor,Operator' : 'nullable|in:Inspektor,Operator',
             'pattern'                  => 'nullable|string|max:255',
+            'photos'                   => 'nullable|array|max:' . DefectPhotoService::MAX_PHOTOS_PER_DEFECT,
+            'photos.*'                 => 'image|mimes:jpg,jpeg,png,webp|max:3072',
+            'delete_photo_ids'         => 'nullable|array',
+            'delete_photo_ids.*'       => 'integer',
         ], [
             'end_number.required'              => 'Nomor End (#) wajib diisi.',
             'area_ditemukan.required'          => $isPreAssy ? 'Area ditemukan Pre Assy wajib dipilih.' : 'Area ditemukan wajib diisi.',
@@ -1559,7 +1607,13 @@ class ReportController extends Controller
             'ditemukan_oleh.in'                => 'Ditemukan oleh yang dipilih tidak valid.',
             'inspect_process_type_id.required' => 'Area ditemukan Pre Assy wajib dipilih.',
             'no_mesin.required'                => 'Nomor mesin wajib dipilih.',
+            'photos.max'                       => 'Maksimal ' . DefectPhotoService::MAX_PHOTOS_PER_DEFECT . ' foto per defect.',
+            'photos.*.image'                   => 'Setiap file harus berupa gambar yang valid.',
+            'photos.*.mimes'                   => 'Format foto harus JPEG, PNG, atau WebP.',
+            'photos.*.max'                     => 'Ukuran foto maksimal 3 MB per file.',
         ]);
+
+        $photoPlan = $this->preparePhotoUpdatePlan($request, $defect, $isZeroDefect);
 
         $recordType = $validated['type'] ?? $defectType;
         $isPreAssyRecord = $recordType === 'Pre Assy';
@@ -1634,6 +1688,8 @@ class ReportController extends Controller
             'pattern'                  => $validated['pattern'] ?? null,
         ]);
 
+        $failedPhotos = $this->executePhotoUpdatePlan($defect, $photoPlan);
+
         $lineOrCarline = $isPreAssy ? ($defect->carline?->name ?? $defect->conveyor ?? '-') : (($validated['jenis_mobil'] ?? $defect->jenis_mobil) . ' (' . ($validated['conveyor'] ?? $defect->conveyor ?? '-') . ')');
         ActivityLog::create([
             'waktu'        => now(),
@@ -1648,6 +1704,11 @@ class ReportController extends Controller
             AdminReturnUrl::sanitize($request->input('return_url'), $request->getBasePath()),
             $request->getBasePath()
         );
+
+        if ($failedPhotos > 0) {
+            return redirect()->to($returnUrl ?? route('recent_defects.index'))
+                ->with('warning', "Defect tersimpan, tetapi {$failedPhotos} foto gagal diunggah.");
+        }
 
         return redirect()->to($returnUrl ?? route('recent_defects.index'))->with('success', 'Laporan defect berhasil diperbarui oleh Admin!');
     }
@@ -1708,7 +1769,7 @@ class ReportController extends Controller
         if (!in_array($selectedCategory, ['all', 'internal', 'assembly'], true)) {
             $selectedCategory = 'all';
         }
-        $query = Defect::with(['finalInspectType', 'areaDitemukanRef']);
+        $query = Defect::with(['finalInspectType', 'areaDitemukanRef', 'photos:id,defect_id,sort_order']);
 
         if ($selectedCategory === 'internal') {
             $query->finalAssyInternalDefect();
@@ -1768,6 +1829,8 @@ class ReportController extends Controller
                 $array['category_label'] = '-';
                 $array['category_badge_class'] = 'border-gray-200 bg-gray-50 text-gray-600';
             }
+            $array['photos'] = $this->formatPhotosPayload($item);
+            $array['photos_count'] = count($array['photos']);
             return $array;
         });
 
@@ -1787,7 +1850,7 @@ class ReportController extends Controller
         if (!in_array($selectedCategory, ['all', 'internal', 'assembly'], true)) {
             $selectedCategory = 'all';
         }
-        $query = Defect::with(['carline', 'inspectProcessType'])->where('jenis_assy', 'Pre Assy')->operatorInput();
+        $query = Defect::with(['carline', 'inspectProcessType', 'photos:id,defect_id,sort_order'])->where('jenis_assy', 'Pre Assy')->operatorInput();
 
         if ($selectedCategory === 'internal' || $selectedCategory === 'inspektor') {
             $query->preAssyInspektor();
@@ -1848,6 +1911,8 @@ class ReportController extends Controller
                 $array['ditemukan_label'] = '-';
                 $array['ditemukan_badge_class'] = 'border-gray-200 bg-gray-50 text-gray-600';
             }
+            $array['photos'] = $this->formatPhotosPayload($item);
+            $array['photos_count'] = count($array['photos']);
             return $array;
         });
 
@@ -1863,7 +1928,7 @@ class ReportController extends Controller
      */
     public function recentDefectsLive(Request $request)
     {
-        $query = Defect::operatorInput();
+        $query = Defect::operatorInput()->with(['photos:id,defect_id,sort_order']);
 
         $dateRange        = $request->input('date_range');
         $selectedDefect   = $request->input('defect');
@@ -1895,9 +1960,16 @@ class ReportController extends Controller
 
         $records = $query->orderBy('waktu', 'desc')->paginate(10)->withQueryString();
 
+        $items = collect($records->items())->map(function ($item) {
+            $array = $item->toArray();
+            $array['photos'] = $this->formatPhotosPayload($item);
+            $array['photos_count'] = count($array['photos']);
+            return $array;
+        });
+
         return response()->json([
             'success' => true,
-            'data'    => $records->items(),
+            'data'    => $items,
             'total'   => $records->total()
         ]);
     }
@@ -1931,9 +2003,16 @@ class ReportController extends Controller
 
         $records = $query->orderBy('waktu', 'desc')->paginate(10)->withQueryString();
 
+        $items = collect($records->items())->map(function ($item) {
+            $array = $item->toArray();
+            $array['photos'] = $this->formatPhotosPayload($item);
+            $array['photos_count'] = count($array['photos']);
+            return $array;
+        });
+
         return response()->json([
             'success' => true,
-            'data'    => $records->items(),
+            'data'    => $items,
             'total'   => $records->total()
         ]);
     }
@@ -2048,6 +2127,111 @@ class ReportController extends Controller
                            ($defect->conveyor !== ($validated['conveyor'] ?? null));
 
         return $conveyorChanged ? null : $defect->final_inspect_type_id;
+    }
+
+    private function resolveCurrentUserId(): ?int
+    {
+        $userName = session('user_name');
+        if (!$userName) {
+            return null;
+        }
+
+        return User::where('name', $userName)->value('id');
+    }
+
+    /**
+     * Simpan file foto ke storage privat via DefectPhotoService.
+     * Kegagalan per foto dicatat sebagai warning tanpa membatalkan defect.
+     */
+    private function storePhotosSafely(Defect $defect, array $files, ?int $userId): int
+    {
+        if (empty($files)) {
+            return 0;
+        }
+
+        $service = app(DefectPhotoService::class);
+        $failedCount = 0;
+
+        foreach ($files as $file) {
+            if (!$file) {
+                continue;
+            }
+            try {
+                $service->store($file, $defect, $userId);
+            } catch (\Throwable $e) {
+                $failedCount++;
+                Log::warning('Gagal memproses foto defect.', [
+                    'defect_id' => $defect->id,
+                    'error'     => $e->getMessage(),
+                ]);
+            }
+        }
+
+        return $failedCount;
+    }
+
+    private function preparePhotoUpdatePlan(Request $request, Defect $defect, bool $isZeroDefect): array
+    {
+        $existingPhotos = $defect->photos()->get();
+
+        if ($isZeroDefect) {
+            return [
+                'to_delete' => $existingPhotos,
+                'to_upload' => [],
+            ];
+        }
+
+        $deleteIds = array_values(array_unique(array_map('intval', (array) $request->input('delete_photo_ids', []))));
+        $toDelete = $existingPhotos->whereIn('id', $deleteIds);
+        $remainingCount = $existingPhotos->count() - $toDelete->count();
+        $uploadedFiles = array_values(array_filter((array) $request->file('photos', [])));
+
+        if ($remainingCount + count($uploadedFiles) > DefectPhotoService::MAX_PHOTOS_PER_DEFECT) {
+            throw ValidationException::withMessages([
+                'photos' => 'Maksimal ' . DefectPhotoService::MAX_PHOTOS_PER_DEFECT . ' foto per defect.',
+            ]);
+        }
+
+        return [
+            'to_delete' => $toDelete,
+            'to_upload' => $uploadedFiles,
+        ];
+    }
+
+    private function executePhotoUpdatePlan(Defect $defect, array $plan): int
+    {
+        if (!empty($plan['to_delete'])) {
+            $this->deleteDefectPhotos($plan['to_delete']);
+        }
+
+        if (!empty($plan['to_upload'])) {
+            return $this->storePhotosSafely($defect, $plan['to_upload'], $this->resolveCurrentUserId());
+        }
+
+        return 0;
+    }
+
+    private function formatPhotosPayload(Defect $defect): array
+    {
+        return $defect->photos->map(fn ($photo) => [
+            'id'        => $photo->id,
+            'thumb_url' => route('defect_photos.show', ['photo' => $photo->id, 'variant' => 'thumb']),
+            'full_url'  => route('defect_photos.show', ['photo' => $photo->id, 'variant' => 'full']),
+        ])->values()->all();
+    }
+
+    private function deleteDefectPhotos(iterable $photos): void
+    {
+        $disk = Storage::disk('local');
+        foreach ($photos as $photo) {
+            if ($photo->path && $disk->exists($photo->path)) {
+                $disk->delete($photo->path);
+            }
+            if ($photo->thumb_path && $disk->exists($photo->thumb_path)) {
+                $disk->delete($photo->thumb_path);
+            }
+            $photo->delete();
+        }
     }
 }
 

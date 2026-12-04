@@ -177,8 +177,8 @@ class ReworkHistoryController extends Controller
             $defectSummary = '-';
         }
 
-        DB::transaction(function () use ($groupId, $request, $count, $defectSummary) {
-            Defect::where('rework_group_id', $groupId)->delete();
+        DB::transaction(function () use ($defects, $groupId, $request, $count, $defectSummary) {
+            $defects->each->delete();
 
             ActivityLog::create([
                 'waktu'        => now(),

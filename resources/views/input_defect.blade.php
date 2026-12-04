@@ -50,7 +50,7 @@
             </div>
         @endif
 
-        <form action="{{ isset($defect) && isset($backRoute) ? route('admin.report.update', $defect->id) : (isset($defect) ? route('input_defect.update', $defect->id) : route('input_defect.store')) }}" method="POST" id="defectForm" @submit.prevent="if(step === 1) { if(isStep1Valid) goToConfirm(); } else { submitForm(); }">
+        <form action="{{ isset($defect) && isset($backRoute) ? route('admin.report.update', $defect->id) : (isset($defect) ? route('input_defect.update', $defect->id) : route('input_defect.store')) }}" method="POST" enctype="multipart/form-data" id="defectForm" @submit.prevent="if(step === 1) { if(isStep1Valid) goToConfirm(); } else { submitForm(); }">
             @csrf
             @if(isset($defect))
                 @method('PUT')
@@ -61,6 +61,10 @@
                     <input type="hidden" name="return_url" value="{{ $effectiveReturnUrl }}">
                 @endif
             @endif
+            <input type="file" name="photos[]" x-ref="photoSubmitInput" class="hidden" multiple>
+            <template x-for="delId in deletePhotoIds" :key="'del-photo-' + delId">
+                <input type="hidden" name="delete_photo_ids[]" :value="delId">
+            </template>
 
             <input type="hidden" name="type" x-model="form.type">
             <input type="hidden" name="carline_id" :value="form.type === 'Pre Assy' ? form.carline_id : ''">
@@ -390,6 +394,91 @@
                     </div>
                 </template>
 
+                <!-- FOTO DEFECT (OPSIONAL, hanya saat ada defect) -->
+                <div x-show="form.jenis_defect && form.jenis_defect !== 'Zero Defect'" x-cloak class="space-y-2.5 pt-2 border-t border-gray-100">
+                    <div class="flex items-center justify-between">
+                        <label class="block text-[11px] font-bold text-gray-600 uppercase tracking-wider">
+                            FOTO DEFECT (OPSIONAL)
+                        </label>
+                        <span class="text-[11px] font-semibold text-gray-400" x-text="(activeExistingPhotoCount + newPhotos.length) + '/3 foto'"></span>
+                    </div>
+
+                    <!-- Foto yang sudah ada (Mode Edit) -->
+                    <template x-if="isEdit && existingPhotos.length > 0">
+                        <div class="space-y-1.5">
+                            <span class="block text-[10px] font-bold text-gray-400 uppercase">Foto Tersimpan</span>
+                            <div class="grid grid-cols-3 gap-2">
+                                <template x-for="photo in existingPhotos" :key="'existing-' + photo.id">
+                                    <div class="relative rounded-xl overflow-hidden border border-border bg-gray-50 aspect-square">
+                                        <img :src="photo.thumb_url" alt="Foto Defect" class="w-full h-full object-cover transition-opacity" :class="isMarkedForDelete(photo.id) ? 'opacity-30 grayscale' : ''">
+                                        <button type="button"
+                                                @click="toggleDeleteExistingPhoto(photo.id)"
+                                                class="absolute top-1 right-1 px-1.5 py-0.5 rounded-lg text-[10px] font-bold shadow-sm transition-colors"
+                                                :class="isMarkedForDelete(photo.id) ? 'bg-gray-800 text-white' : 'bg-red-600 text-white hover:bg-red-700'"
+                                                x-text="isMarkedForDelete(photo.id) ? 'Batal' : 'X'">
+                                        </button>
+                                        <div x-show="isMarkedForDelete(photo.id)" class="absolute inset-x-0 bottom-0 bg-red-600/90 text-white text-[9px] font-bold text-center py-0.5">
+                                            Akan dihapus
+                                        </div>
+                                    </div>
+                                </template>
+                            </div>
+                        </div>
+                    </template>
+
+                    <!-- Tombol Ambil Foto & Pilih dari Galeri -->
+                    <div class="grid grid-cols-2 gap-2">
+                        <label class="min-h-[44px] px-3 py-2 rounded-xl border text-xs font-bold flex items-center justify-center space-x-1.5 transition-all touch-manipulation"
+                               :class="(remainingPhotoSlots <= 0 || isCompressingPhotos) ? 'bg-gray-100 border-gray-200 text-gray-400 cursor-not-allowed' : 'bg-white border-border text-gray-700 hover:bg-gray-50 cursor-pointer active:scale-95'">
+                            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+                            <span>Ambil Foto</span>
+                            <input type="file" accept="image/*" capture="environment" class="hidden" x-ref="cameraInput" @change="handlePhotoSelect($event)" :disabled="remainingPhotoSlots <= 0 || isCompressingPhotos">
+                        </label>
+                        <label class="min-h-[44px] px-3 py-2 rounded-xl border text-xs font-bold flex items-center justify-center space-x-1.5 transition-all touch-manipulation"
+                               :class="(remainingPhotoSlots <= 0 || isCompressingPhotos) ? 'bg-gray-100 border-gray-200 text-gray-400 cursor-not-allowed' : 'bg-white border-border text-gray-700 hover:bg-gray-50 cursor-pointer active:scale-95'">
+                            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
+                            <span>Pilih dari Galeri</span>
+                            <input type="file" accept="image/*" multiple class="hidden" x-ref="galleryInput" @change="handlePhotoSelect($event)" :disabled="remainingPhotoSlots <= 0 || isCompressingPhotos">
+                        </label>
+                    </div>
+
+                    <div x-show="isCompressingPhotos" class="text-[11px] font-semibold text-gray-500">
+                        Mengompresi foto...
+                    </div>
+
+                    <!-- Pratinjau Thumbnail Foto Baru -->
+                    <template x-if="newPhotos.length > 0">
+                        <div class="grid grid-cols-3 gap-2">
+                            <template x-for="(item, idx) in newPhotos" :key="item.uid">
+                                <div class="relative rounded-xl overflow-hidden border border-border bg-gray-50 aspect-square">
+                                    <img :src="item.previewUrl" alt="Preview Foto" class="w-full h-full object-cover">
+                                    <button type="button"
+                                            @click="removeNewPhoto(idx)"
+                                            class="absolute top-1 right-1 w-6 h-6 rounded-full bg-red-600 hover:bg-red-700 text-white text-xs font-black flex items-center justify-center shadow-sm"
+                                            title="Hapus foto">
+                                        X
+                                    </button>
+                                    <span class="absolute bottom-1 left-1 bg-black/70 text-white text-[10px] font-mono font-bold px-1.5 py-0.5 rounded" x-text="item.sizeKb + ' KB'"></span>
+                                </div>
+                            </template>
+                        </div>
+                    </template>
+
+                    <!-- Error per foto -->
+                    <template x-if="photoErrors.length > 0">
+                        <div class="space-y-1">
+                            <template x-for="(err, eIdx) in photoErrors" :key="'perr-' + eIdx">
+                                <p class="text-[11px] font-semibold text-red-600" x-text="err"></p>
+                            </template>
+                        </div>
+                    </template>
+                </div>
+
+                <!-- Peringatan hapus foto jika diubah ke Zero Defect saat Edit -->
+                <div x-show="isEdit && existingPhotos.length > 0 && form.jenis_defect === 'Zero Defect'" x-cloak class="bg-amber-50 text-amber-800 border border-amber-200 rounded-xl p-3 text-[11px] font-semibold">
+                    Defect diubah ke Zero Defect. Semua foto yang tersimpan pada laporan ini akan dihapus saat disimpan.
+                </div>
+
                 <!-- Validation Alert Banner -->
                 <div x-show="errorMessage" x-text="errorMessage" x-cloak class="p-3.5 rounded-xl bg-red-50 text-brand border border-red-200 text-xs font-bold"></div>
 
@@ -514,6 +603,11 @@
                             <div x-show="form.keterangan"><span class="text-gray-400">Keterangan:</span> <span class="font-bold text-gray-900 break-words [overflow-wrap:anywhere]" x-text="form.keterangan"></span></div>
                         </div>
                     </template>
+
+                    <div x-show="form.jenis_defect !== 'Zero Defect' && (activeExistingPhotoCount > 0 || newPhotos.length > 0)" class="pt-2 border-t border-gray-200 flex justify-between items-center text-[11px]">
+                        <span class="text-gray-400">Foto Defect:</span>
+                        <span class="font-bold text-gray-900" x-text="(activeExistingPhotoCount + newPhotos.length) + ' foto'"></span>
+                    </div>
                 </div>
 
             </div>
@@ -552,12 +646,26 @@
     const finalAssyDefects = @json(\App\Models\DefectType::buildDefectMap($defectTypesFinal));
 
     const preAssyDefects = @json(\App\Models\DefectType::buildDefectMap($defectTypesPre));
+    @php
+        $existingPhotosPayload = isset($defect)
+            ? $defect->photos->map(fn ($p) => [
+                'id' => $p->id,
+                'thumb_url' => route('defect_photos.show', ['photo' => $p->id, 'variant' => 'thumb']),
+            ])->values()->all()
+            : [];
+    @endphp
+    const initialExistingPhotos = @json($existingPhotosPayload);
 
     function defectForm() {
         return {
             step: 1,
             errorMessage: '',
             isSubmitting: false,
+            isCompressingPhotos: false,
+            existingPhotos: initialExistingPhotos,
+            deletePhotoIds: [],
+            newPhotos: [],
+            photoErrors: [],
             isEdit: {{ isset($defect) ? 'true' : 'false' }},
             isOldNoMesinEmpty: {{ (isset($defect) && empty($defect->no_mesin)) ? 'true' : 'false' }},
             isOldDitemukanOlehEmpty: {{ (isset($defect) && empty($defect->ditemukan_oleh)) ? 'true' : 'false' }},
@@ -602,6 +710,148 @@
                 if (!this.form.carline_id) return '{{ isset($defect) && $defect->conveyor ? $defect->conveyor : "-" }}';
                 const c = this.preAssyCarlines.find(item => String(item.id) === String(this.form.carline_id));
                 return c ? c.name : '-';
+            },
+
+            get activeExistingPhotoCount() {
+                return this.existingPhotos.filter(p => !this.deletePhotoIds.includes(p.id)).length;
+            },
+
+            get remainingPhotoSlots() {
+                return Math.max(0, 3 - this.activeExistingPhotoCount - this.newPhotos.length);
+            },
+
+            isMarkedForDelete(photoId) {
+                return this.deletePhotoIds.includes(photoId);
+            },
+
+            toggleDeleteExistingPhoto(photoId) {
+                if (this.isMarkedForDelete(photoId)) {
+                    if (this.remainingPhotoSlots <= 0) {
+                        this.photoErrors = ['Maksimal 3 foto per defect. Hapus foto baru terlebih dahulu untuk membatalkan.'];
+                        return;
+                    }
+                    this.deletePhotoIds = this.deletePhotoIds.filter(id => id !== photoId);
+                } else {
+                    this.deletePhotoIds.push(photoId);
+                }
+                this.photoErrors = [];
+            },
+
+            clearNewPhotos() {
+                this.newPhotos.forEach(item => {
+                    if (item.previewUrl) URL.revokeObjectURL(item.previewUrl);
+                });
+                this.newPhotos = [];
+                this.photoErrors = [];
+            },
+
+            removeNewPhoto(index) {
+                const target = this.newPhotos[index];
+                if (target && target.previewUrl) {
+                    URL.revokeObjectURL(target.previewUrl);
+                }
+                this.newPhotos.splice(index, 1);
+                this.photoErrors = [];
+            },
+
+            async handlePhotoSelect(event) {
+                const files = Array.from(event.target.files || []);
+                event.target.value = '';
+                if (!files.length) return;
+
+                this.photoErrors = [];
+                this.isCompressingPhotos = true;
+
+                try {
+                    for (const file of files) {
+                        if (this.remainingPhotoSlots <= 0) {
+                            this.photoErrors.push('Maksimal 3 foto per defect.');
+                            break;
+                        }
+                        if (!file.type || !file.type.startsWith('image/')) {
+                            this.photoErrors.push(`"${file.name}" bukan file gambar yang valid.`);
+                            continue;
+                        }
+                        try {
+                            const compressedBlob = await this.compressImageToJpeg(file);
+                            if (compressedBlob.size > 3 * 1024 * 1024) {
+                                this.photoErrors.push(`"${file.name}" masih melebihi 3 MB setelah kompresi.`);
+                                continue;
+                            }
+                            const baseName = (file.name || 'foto').replace(/\.[^.]+$/, '');
+                            const compressedFile = new File([compressedBlob], `${baseName}.jpg`, { type: 'image/jpeg' });
+                            this.newPhotos.push({
+                                uid: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+                                file: compressedFile,
+                                previewUrl: URL.createObjectURL(compressedBlob),
+                                sizeKb: Math.max(1, Math.round(compressedBlob.size / 1024)),
+                            });
+                        } catch (err) {
+                            this.photoErrors.push(`Gagal memproses "${file.name}": gambar rusak atau tidak didukung.`);
+                        }
+                    }
+                } finally {
+                    this.isCompressingPhotos = false;
+                }
+            },
+
+            async compressImageToJpeg(file) {
+                let source;
+                let cleanup = () => {};
+
+                if (typeof createImageBitmap === 'function') {
+                    try {
+                        source = await createImageBitmap(file, { imageOrientation: 'from-image' });
+                    } catch (e) {
+                        source = await createImageBitmap(file);
+                    }
+                    cleanup = () => { if (source && typeof source.close === 'function') source.close(); };
+                } else {
+                    const objUrl = URL.createObjectURL(file);
+                    source = await new Promise((resolve, reject) => {
+                        const img = new Image();
+                        img.onload = () => resolve(img);
+                        img.onerror = reject;
+                        img.src = objUrl;
+                    });
+                    cleanup = () => URL.revokeObjectURL(objUrl);
+                }
+
+                try {
+                    const srcW = source.width || source.naturalWidth;
+                    const srcH = source.height || source.naturalHeight;
+                    const maxSide = 1280;
+                    let dstW = srcW;
+                    let dstH = srcH;
+
+                    if (srcW > maxSide || srcH > maxSide) {
+                        if (srcW >= srcH) {
+                            dstW = maxSide;
+                            dstH = Math.max(1, Math.round(srcH * (maxSide / srcW)));
+                        } else {
+                            dstH = maxSide;
+                            dstW = Math.max(1, Math.round(srcW * (maxSide / srcH)));
+                        }
+                    }
+
+                    const canvas = document.createElement('canvas');
+                    canvas.width = dstW;
+                    canvas.height = dstH;
+                    const ctx = canvas.getContext('2d');
+                    ctx.fillStyle = '#ffffff';
+                    ctx.fillRect(0, 0, dstW, dstH);
+                    ctx.drawImage(source, 0, 0, dstW, dstH);
+
+                    return await new Promise((resolve, reject) => {
+                        canvas.toBlob(
+                            (blob) => (blob ? resolve(blob) : reject(new Error('toBlob failed'))),
+                            'image/jpeg',
+                            0.8
+                        );
+                    });
+                } finally {
+                    cleanup();
+                }
             },
 
             get currentPreAssyMachines() {
@@ -687,6 +937,9 @@
             },
 
             onJenisDefectChange() {
+                if (!this.form.jenis_defect || this.form.jenis_defect === 'Zero Defect') {
+                    this.clearNewPhotos();
+                }
                 if (this.form.jenis_defect === 'Zero Defect') {
                     this.form.sub_defect = '-';
                     this.form.custom_sub_defect = '';
@@ -844,6 +1097,12 @@
                 this.errorMessage = '';
 
                 if (this.form.jenis_defect === 'Zero Defect') {
+                    if (this.isEdit && this.existingPhotos.length > 0) {
+                        if (!confirm('Defect diubah ke Zero Defect. Semua foto yang sudah ada akan dihapus saat disimpan. Lanjutkan?')) {
+                            return;
+                        }
+                    }
+                    this.clearNewPhotos();
                     this.form.sub_defect = '-';
                     this.form.jumlah = 0;
                     if (this.form.type === 'Pre Assy') {
@@ -874,12 +1133,36 @@
             },
 
             submitForm() {
-                if (this.isSubmitting) return;
+                if (this.isSubmitting || this.isCompressingPhotos) return;
                 this.isSubmitting = true;
                 const formEl = document.getElementById('defectForm');
-                if (formEl) {
+                if (!formEl) return;
+
+                const submitInput = this.$refs.photoSubmitInput;
+                if (submitInput && typeof DataTransfer !== 'undefined') {
+                    const dt = new DataTransfer();
+                    if (this.form.jenis_defect !== 'Zero Defect') {
+                        this.newPhotos.forEach(item => dt.items.add(item.file));
+                    }
+                    submitInput.files = dt.files;
                     formEl.submit();
+                    return;
                 }
+
+                const formData = new FormData(formEl);
+                formData.delete('photos[]');
+                if (this.form.jenis_defect !== 'Zero Defect') {
+                    this.newPhotos.forEach(item => formData.append('photos[]', item.file));
+                }
+                fetch(formEl.action, {
+                    method: 'POST',
+                    body: formData,
+                    credentials: 'same-origin',
+                }).then((resp) => {
+                    window.location.href = resp.url || '{{ route('operator.home') }}';
+                }).catch(() => {
+                    this.isSubmitting = false;
+                });
             }
         };
     }

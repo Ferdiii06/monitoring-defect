@@ -4,7 +4,9 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 use Carbon\Carbon;
 
 class Defect extends Model
@@ -359,5 +361,32 @@ class Defect extends Model
                 $q->whereNull('ditemukan_oleh')
                   ->orWhereNotIn('ditemukan_oleh', ['Inspektor', 'Operator']);
             });
+    }
+
+    public function photos(): HasMany
+    {
+        return $this->hasMany(DefectPhoto::class)
+            ->orderBy('sort_order')
+            ->orderBy('id');
+    }
+
+    protected static function booted(): void
+    {
+        static::deleting(function (self $defect): void {
+            $photos = $defect->photos()->get();
+            if ($photos->isEmpty()) {
+                return;
+            }
+
+            $disk = Storage::disk('local');
+            foreach ($photos as $photo) {
+                if ($photo->path && $disk->exists($photo->path)) {
+                    $disk->delete($photo->path);
+                }
+                if ($photo->thumb_path && $disk->exists($photo->thumb_path)) {
+                    $disk->delete($photo->thumb_path);
+                }
+            }
+        });
     }
 }
