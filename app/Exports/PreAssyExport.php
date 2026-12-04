@@ -115,15 +115,11 @@ class PreAssyExport implements FromQuery, WithHeadings, WithMapping, ShouldAutoS
     {
         $isZeroDefect = ($row->jenis_defect === 'Zero Defect' || (int)$row->quantity === 0);
 
-        if ($isZeroDefect) {
-            $kategoriSumber = 'Zero Defect';
-        } else {
-            $kategoriSumber = match ($row->ditemukan_oleh) {
-                'Inspektor' => 'Inspektor',
-                'Operator'  => 'Operator',
-                default     => '-',
-            };
-        }
+        $kategoriSumber = match ($row->ditemukan_oleh) {
+            'Inspektor' => 'Inspektor',
+            'Operator'  => 'Operator',
+            default     => $isZeroDefect ? 'Zero Defect' : '-',
+        };
 
         return [
             $row->id,

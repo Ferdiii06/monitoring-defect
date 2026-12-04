@@ -745,6 +745,8 @@ class ReworkFormTest extends TestCase
 
         $response->assertOk();
         $response->assertSee('AREA_REWORK_ALLOWED');
+        $response->assertDontSee('AREA_REWORK_ALLOWED (Internal Defect)');
+        $response->assertDontSee('AREA_REWORK_ALLOWED (Assembly Defect)');
         $response->assertDontSee('AREA_FINAL_FORBIDDEN');
         $response->assertDontSee('AREA_PRE_FORBIDDEN');
     }

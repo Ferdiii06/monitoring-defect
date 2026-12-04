@@ -689,6 +689,47 @@ class FinalAssyReportInvariantTest extends TestCase
         $this->assertNotEquals('Tidak Diketahui', $mapped[4]);
     }
 
+    public function test_zero_defect_pre_assy_dengan_ditemukan_oleh_menampilkan_operator_atau_inspektor_di_export_dan_live(): void
+    {
+        $carline = Carline::firstOrCreate(['name' => 'W100'], ['line' => 'TOYOTA']);
+
+        $zeroByOperator = Defect::create([
+            'waktu'            => Carbon::now(),
+            'user_name'        => 'Operator Pre',
+            'shift'            => '1A',
+            'jenis_assy'       => 'Pre Assy',
+            'carline_id'       => $carline->id,
+            'ditemukan_oleh'   => 'Operator',
+            'jenis_defect'     => 'Zero Defect',
+            'jenis_sub_defect' => '-',
+            'quantity'         => 0,
+            'inspect_quantity' => 10,
+        ]);
+
+        $zeroByInspektor = Defect::create([
+            'waktu'            => Carbon::now(),
+            'user_name'        => 'Operator Pre',
+            'shift'            => '1A',
+            'jenis_assy'       => 'Pre Assy',
+            'carline_id'       => $carline->id,
+            'ditemukan_oleh'   => 'Inspektor',
+            'jenis_defect'     => 'Zero Defect',
+            'jenis_sub_defect' => '-',
+            'quantity'         => 0,
+            'inspect_quantity' => 15,
+        ]);
+
+        $export = new \App\Exports\PreAssyExport(request());
+        $this->assertEquals('Operator', $export->map($zeroByOperator)[4]);
+        $this->assertEquals('Inspektor', $export->map($zeroByInspektor)[4]);
+
+        $resLive = $this->actingAsAdmin()->getJson('/api/pre-assy/live');
+        $resLive->assertOk();
+        $items = collect($resLive->json('data'));
+        $this->assertEquals('Operator', $items->firstWhere('id', $zeroByOperator->id)['ditemukan_label']);
+        $this->assertEquals('Inspektor', $items->firstWhere('id', $zeroByInspektor->id)['ditemukan_label']);
+    }
+
     /**
      * Test Defect Biasa tanpa Area Ditemukan (Data Lama/Anomali):
      * - Masuk scope unclassified / area belum diisi.

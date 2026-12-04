@@ -324,7 +324,7 @@
                                 @endif
                                 @foreach($areas as $area)
                                     <option value="{{ $area->name }}" {{ old('area_ditemukan', $first->area_ditemukan) === $area->name ? 'selected' : '' }}>
-                                        {{ $area->name }} ({{ $area->tipe === 'assembly_defect' ? 'Assembly Defect' : 'Internal Defect' }})
+                                        {{ $area->name }}
                                     </option>
                                 @endforeach
                             @elseif($first->area_ditemukan)

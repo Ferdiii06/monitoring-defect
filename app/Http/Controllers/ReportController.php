@@ -1835,15 +1835,15 @@ class ReportController extends Controller
             $array = $item->toArray();
             $array['carline_name'] = $item->carline?->name ?? $item->conveyor ?? '-';
             $array['inspect_process_type_name'] = $item->area_ditemukan ?: ($item->inspectProcessType?->name ?? '-');
-            if ($item->jenis_defect === 'Zero Defect' || (int)$item->quantity === 0) {
-                $array['ditemukan_label'] = 'Zero Defect';
-                $array['ditemukan_badge_class'] = 'border-gray-200 bg-gray-50 text-gray-700';
-            } elseif ($item->ditemukan_oleh === 'Inspektor') {
+            if ($item->ditemukan_oleh === 'Inspektor') {
                 $array['ditemukan_label'] = 'Inspektor';
                 $array['ditemukan_badge_class'] = 'border-blue-200 bg-blue-50 text-blue-700';
             } elseif ($item->ditemukan_oleh === 'Operator') {
                 $array['ditemukan_label'] = 'Operator';
                 $array['ditemukan_badge_class'] = 'border-amber-200 bg-amber-50 text-amber-700';
+            } elseif ($item->jenis_defect === 'Zero Defect' || (int)$item->quantity === 0) {
+                $array['ditemukan_label'] = 'Zero Defect';
+                $array['ditemukan_badge_class'] = 'border-gray-200 bg-gray-50 text-gray-700';
             } else {
                 $array['ditemukan_label'] = '-';
                 $array['ditemukan_badge_class'] = 'border-gray-200 bg-gray-50 text-gray-600';
