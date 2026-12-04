@@ -426,11 +426,11 @@ class ReworkFormTest extends TestCase
             'area_ditemukan' => $areaInt->name,
         ]);
 
-        // 3. Render di halaman index rework, pastikan badge tampil
+        // 3. Render di halaman index rework, pastikan area tampil dengan tipe internal (Rework tanpa tipe defect)
+        $this->assertSame(AreaDitemukan::TIPE_INTERNAL_DEFECT, $areaAssy->fresh()->tipe);
         $indexRes = $this->withSession($session)->get(route('rework.index'));
         $indexRes->assertStatus(200);
         $indexRes->assertSee('AREA_LINE_ASSY');
-        $indexRes->assertSee('Assembly');
         $indexRes->assertSee('AREA_CHECKER');
         $indexRes->assertSee('Internal');
     }

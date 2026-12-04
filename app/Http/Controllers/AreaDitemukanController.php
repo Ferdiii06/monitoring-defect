@@ -133,21 +133,21 @@ class AreaDitemukanController extends Controller
         ];
 
         $kategoriInput = $request->input('kategori', AreaDitemukan::KATEGORI_FINAL_ASSY);
-        $isPreAssy = ($kategoriInput === AreaDitemukan::KATEGORI_PRE_ASSY);
+        $isFinalAssy = ($kategoriInput === AreaDitemukan::KATEGORI_FINAL_ASSY);
 
         $rules = [
             'name'     => ['required', 'string', 'max:255'],
             'kategori' => ['nullable', 'string', Rule::in($allowedKategori)],
-            'tipe'     => $isPreAssy
-                ? ['nullable', 'string', Rule::in($allowedTipe)]
-                : ['required', 'string', Rule::in($allowedTipe)],
+            'tipe'     => $isFinalAssy
+                ? ['required', 'string', Rule::in($allowedTipe)]
+                : ['nullable', 'string', Rule::in($allowedTipe)],
         ];
 
         $messages = [
             'name.required' => 'Nama area wajib diisi.',
             'name.max'      => 'Nama area maksimal 255 karakter.',
             'kategori.in'   => 'Kategori area harus Final Assy, Pre Assy, atau Rework.',
-            'tipe.required' => 'Tipe area wajib dipilih untuk Final Assy dan Rework.',
+            'tipe.required' => 'Tipe area wajib dipilih untuk Final Assy.',
             'tipe.in'       => 'Tipe area yang dipilih tidak valid. Pilih Internal Defect atau Assembly Defect.',
         ];
 
@@ -167,8 +167,8 @@ class AreaDitemukanController extends Controller
             ]);
         }
 
-        // Pre Assy: tipe tidak dipakai dan selalu diset internal_defect agar konsisten di DB
-        if ($kategori === AreaDitemukan::KATEGORI_PRE_ASSY) {
+        // Pre Assy dan Rework: tipe tidak dipakai di form dan selalu diset internal_defect agar konsisten di DB
+        if ($kategori !== AreaDitemukan::KATEGORI_FINAL_ASSY) {
             $tipe = AreaDitemukan::TIPE_INTERNAL_DEFECT;
         } else {
             // Final Assy: tipe wajib dipilih oleh admin

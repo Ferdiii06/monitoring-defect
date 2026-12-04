@@ -64,7 +64,7 @@ class Batch4AreaReworkCategoryTest extends TestCase
     {
         $ckFinal = AreaDitemukan::updateOrCreate(
             ['name' => 'CK', 'kategori' => AreaDitemukan::KATEGORI_FINAL_ASSY],
-            ['tipe' => AreaDitemukan::TIPE_INTERNAL_DEFECT, 'is_active' => true]
+            ['tipe' => AreaDitemukan::TIPE_ASSEMBLY_DEFECT, 'is_active' => true]
         );
 
         $ckRework = AreaDitemukan::updateOrCreate(
@@ -75,17 +75,18 @@ class Batch4AreaReworkCategoryTest extends TestCase
         $this->assertNotSame($ckFinal->id, $ckRework->id);
         $this->assertSame(AreaDitemukan::KATEGORI_FINAL_ASSY, $ckFinal->kategori);
         $this->assertSame(AreaDitemukan::KATEGORI_REWORK, $ckRework->kategori);
-        $this->assertSame(AreaDitemukan::TIPE_ASSEMBLY_DEFECT, $ckRework->tipe);
+        // Rework selalu dipaksa internal_defect (tidak punya pilihan Tipe Defect)
+        $this->assertSame(AreaDitemukan::TIPE_INTERNAL_DEFECT, $ckRework->tipe);
 
-        // Model assemblyNames() default tetap hanya Final Assy agar Dashboard Final Assy tidak terpengaruh
-        $this->assertNotContains('CK', AreaDitemukan::assemblyNames());
-        $this->assertContains('CK', AreaDitemukan::assemblyNames(AreaDitemukan::KATEGORI_REWORK));
+        // Model assemblyNames() default hanya Final Assy agar Dashboard Final Assy tidak terpengaruh
+        $this->assertContains('CK', AreaDitemukan::assemblyNames());
+        $this->assertNotContains('CK', AreaDitemukan::assemblyNames(AreaDitemukan::KATEGORI_REWORK));
         $this->assertSame(
-            AreaDitemukan::TIPE_INTERNAL_DEFECT,
+            AreaDitemukan::TIPE_ASSEMBLY_DEFECT,
             AreaDitemukan::resolveTipeByName('CK', AreaDitemukan::KATEGORI_FINAL_ASSY)
         );
         $this->assertSame(
-            AreaDitemukan::TIPE_ASSEMBLY_DEFECT,
+            AreaDitemukan::TIPE_INTERNAL_DEFECT,
             AreaDitemukan::resolveTipeByName('CK', AreaDitemukan::KATEGORI_REWORK)
         );
     }

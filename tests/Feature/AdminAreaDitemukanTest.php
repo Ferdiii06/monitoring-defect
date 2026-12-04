@@ -153,27 +153,37 @@ class AdminAreaDitemukanTest extends TestCase
         ]);
     }
 
-    public function test_kategori_rework_diterima_dan_kategori_tidak_valid_ditolak(): void
+    public function test_kategori_rework_diterima_tanpa_tipe_dan_kategori_tidak_valid_ditolak(): void
     {
+        // Rework tanpa tipe berhasil dan otomatis diset internal_defect (sama seperti Pre Assy)
+        $resNoTipe = $this->actingAsAdmin()->post('/master/area-ditemukans', [
+            'name'     => 'AREA_REWORK_NO_TIPE',
+            'kategori' => AreaDitemukan::KATEGORI_REWORK,
+        ]);
+        $resNoTipe->assertRedirect(route('admin.master.area_ditemukans.index'));
+        $this->assertDatabaseHas('area_ditemukans', [
+            'name'     => 'AREA_REWORK_NO_TIPE',
+            'kategori' => AreaDitemukan::KATEGORI_REWORK,
+            'tipe'     => AreaDitemukan::TIPE_INTERNAL_DEFECT,
+        ]);
+
+        // Rework meski dikirim assembly_defect tetap diset internal_defect
         $response = $this->actingAsAdmin()->post('/master/area-ditemukans', [
             'name'     => 'AREA_REWORK_VALID',
             'kategori' => AreaDitemukan::KATEGORI_REWORK,
             'tipe'     => AreaDitemukan::TIPE_ASSEMBLY_DEFECT,
         ]);
-
         $response->assertRedirect(route('admin.master.area_ditemukans.index'));
         $this->assertDatabaseHas('area_ditemukans', [
             'name'     => 'AREA_REWORK_VALID',
             'kategori' => AreaDitemukan::KATEGORI_REWORK,
-            'tipe'     => AreaDitemukan::TIPE_ASSEMBLY_DEFECT,
+            'tipe'     => AreaDitemukan::TIPE_INTERNAL_DEFECT,
         ]);
 
-        // Rework tanpa tipe wajib ditolak (sama dengan Final Assy)
-        $resNoTipe = $this->actingAsAdmin()->post('/master/area-ditemukans', [
-            'name'     => 'AREA_REWORK_NO_TIPE',
-            'kategori' => AreaDitemukan::KATEGORI_REWORK,
-        ]);
-        $resNoTipe->assertSessionHasErrors(['tipe']);
+        // Tab Master Area Rework menyembunyikan kolom & input Tipe Defect
+        $viewRes = $this->actingAsAdmin()->get(route('admin.master.area_ditemukans.index', ['kategori' => AreaDitemukan::KATEGORI_REWORK]));
+        $viewRes->assertOk();
+        $viewRes->assertDontSee('Tipe Defect');
 
         // Kategori tidak dikenal tetap ditolak
         $resInvalid = $this->actingAsAdmin()->post('/master/area-ditemukans', [

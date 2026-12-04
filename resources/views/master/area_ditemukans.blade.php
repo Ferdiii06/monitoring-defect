@@ -125,17 +125,17 @@
                     </div>
                 @endif
 
-                @if(($kategori ?? null) !== \App\Models\AreaDitemukan::KATEGORI_PRE_ASSY)
-                    <div x-show="addKategori !== '{{ \App\Models\AreaDitemukan::KATEGORI_PRE_ASSY }}'">
+                @if(!isset($kategori) || $kategori === \App\Models\AreaDitemukan::KATEGORI_FINAL_ASSY)
+                    <div x-show="addKategori === '{{ \App\Models\AreaDitemukan::KATEGORI_FINAL_ASSY }}'">
                         <label for="tipe" class="block text-xs font-bold text-gray-600 uppercase tracking-wider mb-2">Tipe Defect <span class="text-red-500">*</span></label>
                         <select id="tipe" name="tipe" x-model="addTipe"
-                            :disabled="addKategori === '{{ \App\Models\AreaDitemukan::KATEGORI_PRE_ASSY }}'"
-                            :required="addKategori !== '{{ \App\Models\AreaDitemukan::KATEGORI_PRE_ASSY }}'"
+                            :disabled="addKategori !== '{{ \App\Models\AreaDitemukan::KATEGORI_FINAL_ASSY }}'"
+                            :required="addKategori === '{{ \App\Models\AreaDitemukan::KATEGORI_FINAL_ASSY }}'"
                             class="w-full border border-gray-200 rounded-lg p-3 text-sm focus:outline-none focus:ring-1 focus:ring-[#8b0000] focus:border-[#8b0000] bg-white text-gray-700 cursor-pointer">
                             <option value="{{ \App\Models\AreaDitemukan::TIPE_INTERNAL_DEFECT }}">Internal Defect</option>
                             <option value="{{ \App\Models\AreaDitemukan::TIPE_ASSEMBLY_DEFECT }}">Assembly Defect</option>
                         </select>
-                        <p class="text-[11px] text-gray-400 mt-1">Tipe area menentukan klasifikasi defect Final Assy / Rework.</p>
+                        <p class="text-[11px] text-gray-400 mt-1">Tipe area menentukan klasifikasi defect Final Assy.</p>
                         @if(!old('edit_id'))
                             @error('tipe')
                                 <p class="text-[11px] text-red-600 mt-1 font-semibold">{{ $message }}</p>
@@ -185,7 +185,7 @@
                                 @if(!isset($kategori))
                                     <th class="text-xs font-semibold text-gray-400 uppercase tracking-wider pb-3 px-4">Kategori Area</th>
                                 @endif
-                                @if(($kategori ?? null) !== \App\Models\AreaDitemukan::KATEGORI_PRE_ASSY)
+                                @if(!isset($kategori) || $kategori === \App\Models\AreaDitemukan::KATEGORI_FINAL_ASSY)
                                     <th class="text-xs font-semibold text-gray-400 uppercase tracking-wider pb-3 px-4">Tipe Defect</th>
                                 @endif
                                 <th class="text-xs font-semibold text-gray-400 uppercase tracking-wider pb-3 px-4">Data Defect</th>
@@ -221,10 +221,10 @@
                                             @endif
                                         </td>
                                     @endif
-                                    @if(($kategori ?? null) !== \App\Models\AreaDitemukan::KATEGORI_PRE_ASSY)
+                                    @if(!isset($kategori) || $kategori === \App\Models\AreaDitemukan::KATEGORI_FINAL_ASSY)
                                         <!-- Badge Tipe Defect (Internal Defect / Assembly Defect) -->
                                         <td class="py-3.5 px-4">
-                                            @if($area->kategori === \App\Models\AreaDitemukan::KATEGORI_PRE_ASSY)
+                                            @if($area->kategori !== \App\Models\AreaDitemukan::KATEGORI_FINAL_ASSY)
                                                 <span class="text-xs text-gray-400 font-semibold">-</span>
                                             @elseif($area->tipe === \App\Models\AreaDitemukan::TIPE_ASSEMBLY_DEFECT)
                                                 <span class="inline-block bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold px-2.5 py-0.5 rounded-full tracking-wide">
@@ -296,7 +296,7 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="{{ !isset($kategori) ? 7 : (($kategori === \App\Models\AreaDitemukan::KATEGORI_PRE_ASSY) ? 5 : 6) }}" class="py-10 text-center text-xs text-gray-400 font-medium">Belum ada data area ditemukan.</td>
+                                    <td colspan="{{ !isset($kategori) ? 7 : (($kategori === \App\Models\AreaDitemukan::KATEGORI_FINAL_ASSY) ? 6 : 5) }}" class="py-10 text-center text-xs text-gray-400 font-medium">Belum ada data area ditemukan.</td>
                                 </tr>
                             @endforelse
                         </tbody>
@@ -371,12 +371,12 @@
                     </div>
                 @endif
 
-                @if(($kategori ?? null) !== \App\Models\AreaDitemukan::KATEGORI_PRE_ASSY)
-                    <div x-show="editKategori !== '{{ \App\Models\AreaDitemukan::KATEGORI_PRE_ASSY }}'">
+                @if(!isset($kategori) || $kategori === \App\Models\AreaDitemukan::KATEGORI_FINAL_ASSY)
+                    <div x-show="editKategori === '{{ \App\Models\AreaDitemukan::KATEGORI_FINAL_ASSY }}'">
                         <label class="block text-xs font-bold text-gray-600 uppercase tracking-wider mb-2">Tipe Defect <span class="text-red-500">*</span></label>
                         <select name="tipe" x-model="editTipe"
-                            :disabled="editKategori === '{{ \App\Models\AreaDitemukan::KATEGORI_PRE_ASSY }}'"
-                            :required="editKategori !== '{{ \App\Models\AreaDitemukan::KATEGORI_PRE_ASSY }}'"
+                            :disabled="editKategori !== '{{ \App\Models\AreaDitemukan::KATEGORI_FINAL_ASSY }}'"
+                            :required="editKategori === '{{ \App\Models\AreaDitemukan::KATEGORI_FINAL_ASSY }}'"
                             class="w-full border border-gray-200 rounded-lg p-3 text-sm focus:outline-none focus:ring-1 focus:ring-[#8b0000] focus:border-[#8b0000] bg-white text-gray-700 cursor-pointer">
                             <option value="{{ \App\Models\AreaDitemukan::TIPE_INTERNAL_DEFECT }}">Internal Defect</option>
                             <option value="{{ \App\Models\AreaDitemukan::TIPE_ASSEMBLY_DEFECT }}">Assembly Defect</option>
@@ -387,7 +387,7 @@
                             @enderror
                         @endif
                     </div>
-                    <div x-show="editDefectsCount > 0 && (editKategori !== originalKategori || (editKategori !== '{{ \App\Models\AreaDitemukan::KATEGORI_PRE_ASSY }}' && editTipe !== originalTipe))" class="mt-2 p-2.5 bg-amber-50 border border-amber-200 rounded-lg text-xs text-amber-800">
+                    <div x-show="editDefectsCount > 0 && (editKategori !== originalKategori || (editKategori === '{{ \App\Models\AreaDitemukan::KATEGORI_FINAL_ASSY }}' && editTipe !== originalTipe))" class="mt-2 p-2.5 bg-amber-50 border border-amber-200 rounded-lg text-xs text-amber-800">
                         <strong>Peringatan:</strong> Area ini memiliki <span x-text="editDefectsCount"></span> data defect. Mengubah tipe atau kategori akan mempengaruhi filter dan laporan.
                     </div>
                 @endif
